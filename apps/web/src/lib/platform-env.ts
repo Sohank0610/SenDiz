@@ -1,0 +1,47 @@
+import 'server-only';
+import { guardedFetch, MemoryStore, R2Store, WAVE_A, type AppCredentials, type ObjectStore, type PlatformId } from '@sendiz/adapters';
+import { getSecret } from '@sendiz/db';
+import { mastodonApps, orgApiKeys } from '@sendiz/db/schema';
+import { and, eq } from '@sendiz/db/orm';
+import { db } from './db';
+
+let store: ObjectStore | undefined;
+/** R2 in production (required); in-memory only for local development without R2 keys. */
+export function objectStore(): ObjectStore {
+  if (store) return store;
+  if (process.env.R2_BUCKET) store = R2Store.fromEnv();
+  else if (process.env.NODE_ENV === 'production') throw new Error('R2_* environment variables are required');
+  else store = new MemoryStore();
+  return store;
+}
+
+export const ssrfFetch = guardedFetch();
+
+export function enabledPlatforms(): PlatformId[] {
+  return [...WAVE_A, ...((process.env.ENABLED_WAVE_B ?? '').split(',').filter(Boolean) as PlatformId[])];
+}
+
+export function redirectUri(platform: PlatformId): string {
+  return `${process.env.APP_URL}/api/channels/callback/${platform}`;
+}
+
+/** SenDiz's app credentials, or the org's own X developer key when it has one. */
+export async function appCredentials(platform: PlatformId, orgId: string, instance?: string): Promise<AppCredentials | undefined> {
+  const env = process.env;
+  if (platform === 'x') {
+    const [own] = await db().select().from(orgApiKeys).where(and(eq(orgApiKeys.orgId, orgId), eq(orgApiKeys.provider, 'x')));
+    if (own) {
+      const s = await getSecret<{ clientSecret: string }>(db(), own.secretId);
+      if (s) return { clientId: own.clientId, clientSecret: s.clientSecret };
+    }
+    return env.X_CLIENT_ID && env.X_CLIENT_SECRET ? { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET } : undefined;
+  }
+  if (platform === 'linkedin') return env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET ? { clientId: env.LINKEDIN_CLIENT_ID, clientSecret: env.LINKEDIN_CLIENT_SECRET } : undefined;
+  if (platform === 'telegram') return env.TELEGRAM_BOT_TOKEN ? { clientId: 'bot', clientSecret: env.TELEGRAM_BOT_TOKEN } : undefined;
+  if (platform === 'mastodon' && instance) {
+    const [app] = await db().select().from(mastodonApps).where(eq(mastodonApps.instance, instance));
+    const s = app ? await getSecret<{ clientSecret: string }>(db(), app.secretId) : null;
+    return app && s ? { clientId: app.clientId, clientSecret: s.clientSecret } : undefined;
+  }
+  return undefined;
+}

@@ -1,0 +1,20 @@
+{
+  "brand": { "name": "SenDiz", "tagline": "Schedule everywhere. Get client approval on WhatsApp." },
+  "auth": {
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "email": "Email",
+    "password": "Password",
+    "code": "6-digit code",
+    "sendCode": "Email me a code",
+    "verifyCode": "Verify code",
+    "usePassword": "Use a password instead",
+    "useCode": "Use an email code instead",
+    "google": "Continue with Google",
+    "apple": "Continue with Apple",
+    "noAccount": "New to SenDiz?",
+    "haveAccount": "Already have an account?",
+    "codeSent": "We sent a code to {email}. It expires in 10 minutes."
+  },
+  "nav": { "workspaces": "Workspaces", "settings": "Settings", "signOut": "Sign out" }
+}

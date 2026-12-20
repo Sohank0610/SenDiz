@@ -1,0 +1,36 @@
+# Local services for development. Auth runs on Supabase (cloud project or `supabase start`);
+# this Postgres is for running migrations and integration tests against a real server.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: sendiz
+    ports: ['127.0.0.1:5432:5432']
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d sendiz']
+      interval: 5s
+      retries: 10
+
+  clamav:
+    image: clamav/clamav:stable
+    ports: ['127.0.0.1:3310:3310']
+    volumes: [clamdb:/var/lib/clamav]
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 30s
+      start_period: 120s
+
+  worker:
+    build: { context: ., dockerfile: apps/worker/Dockerfile }
+    profiles: [full]
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/sendiz
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  clamdb:

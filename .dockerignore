@@ -1,0 +1,14 @@
+**/node_modules
+**/.next
+**/dist
+**/coverage
+.git
+.venv
+.env
+.env.*
+!.env.example
+.claude
+research
+plan
+prompts
+*.md

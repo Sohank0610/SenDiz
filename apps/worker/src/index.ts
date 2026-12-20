@@ -1,0 +1,96 @@
+import { createServer } from 'node:http';
+import { aiCachePrune, approvalReminder, getDb, metaWhatsApp, runApprovalTimers, runDunning } from '@sendiz/db';
+import { mediaAssets } from '@sendiz/db/schema';
+import { and, eq, sql } from '@sendiz/db/orm';
+import { PgBoss } from 'pg-boss';
+import { depsFromEnv } from './env';
+import { createWorker } from './loop';
+import { makeEnqueuers, startQueues } from './queues';
+import { alertExpiring, dispatchDue, enqueuePendingScans, preflightUpcoming, refreshTokens, sweep } from './scheduler';
+
+const log = (msg: string, meta?: Record<string, unknown>) =>
+  console.info(JSON.stringify({ level: 'info', svc: 'worker', msg, ...meta, t: new Date().toISOString() }));
+
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error('DATABASE_URL is required');
+  process.exit(1);
+}
+
+const db = getDb(url);
+const boss = new PgBoss({ connectionString: url, schema: 'pgboss' });
+boss.on('error', (e) => console.error(JSON.stringify({ level: 'error', svc: 'worker', msg: 'pg-boss', error: String(e) })));
+await boss.start();
+const deps = depsFromEnv(db, makeEnqueuers(boss));
+await startQueues(boss, deps);
+
+/** Run `fn` every `ms`, never overlapping itself; errors are logged, not fatal. */
+function every(name: string, ms: number, fn: () => Promise<unknown>) {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await fn();
+    } catch (e) {
+      console.error(JSON.stringify({ level: 'error', svc: 'worker', msg: `${name} failed`, error: (e as Error).message }));
+    } finally {
+      running = false;
+    }
+  };
+  void tick();
+  return setInterval(tick, ms);
+}
+
+const timers = [
+  every('dispatch', 15_000, () => dispatchDue(deps)),
+  every('scans', 10_000, () => enqueuePendingScans(deps)),
+  every('sweep', 60_000, () => sweep(deps)),
+  every('preflight', 60_000, () => preflightUpcoming(deps)),
+  every('refresh', 5 * 60_000, () => refreshTokens(deps)),
+  every('expiring', 60 * 60_000, () => alertExpiring(deps)),
+  every('ai-cache-prune', 60 * 60_000, () => aiCachePrune(deps.db)),
+  // Billing dunning: day-3 and day-7 reminders for past-due subscriptions (day 0 is sent by the webhook).
+  every('dunning', 60 * 60_000, () => runDunning(deps.db, { appUrl: deps.appUrl, mailer: deps.mailer })),
+  // Approvals: auto-approve after the workspace window, one reminder at 24 h, expire old links.
+  every('approval-timers', 60_000, () =>
+    runApprovalTimers(deps.db, deps.now(), {
+      remind: approvalReminder(deps.db, {
+        appUrl: deps.appUrl,
+        mailer: deps.mailer,
+        wa: metaWhatsApp(),
+        waCostMicros: Number(process.env.WHATSAPP_UTILITY_RATE_MICROS ?? 0) || 0,
+        imageUrl: async (mediaId) => {
+          const [m] = await deps.db.select({ key: mediaAssets.r2Key, mime: mediaAssets.mime }).from(mediaAssets).where(and(eq(mediaAssets.id, mediaId), eq(mediaAssets.scanStatus, 'clean')));
+          return m && m.mime.startsWith('image/') ? deps.store.presignGet(m.key, 3600).catch(() => null) : null;
+        },
+      }),
+    }),
+  ),
+];
+
+const heartbeat = createWorker({ log, intervalMs: Number(process.env.WORKER_TICK_MS ?? 30_000), checkDb: async () => void (await db.execute(sql`select 1`)) });
+await heartbeat.start();
+
+const port = Number(process.env.WORKER_HEALTH_PORT ?? 8081);
+const server = createServer((req, res) => {
+  if (req.url === '/healthz') {
+    const ok = heartbeat.healthy();
+    res.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok, ticks: heartbeat.state.ticks }));
+    return;
+  }
+  res.writeHead(404).end();
+});
+server.listen(port, () => log('worker ready', { port }));
+
+async function shutdown(signal: string) {
+  log('shutting down', { signal });
+  timers.forEach(clearInterval);
+  server.close();
+  await boss.stop({ graceful: true, timeout: 20_000 });
+  await heartbeat.stop();
+  process.exit(0);
+}
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));

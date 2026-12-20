@@ -1,0 +1,169 @@
+@import 'tailwindcss';
+@source '../../../../packages/ui/src';
+
+/*
+ * SenDiz design system: "futuristic precision".
+ * Deep black base, SVG noise + 40px grid always on, glass surfaces with 1px borders,
+ * Syncopate for display/headers/buttons (uppercase), Space Grotesk for body/UI.
+ * Accents: cyan #00F2FF (primary), neon purple #BC13FE, emerald #39FF14 (success).
+ * Radii never exceed 8px except pill badges.
+ */
+@theme inline {
+  --color-void: #050505;
+  --color-cyan: #00f2ff;
+  --color-neon: #bc13fe;
+  --color-emerald: #39ff14;
+  --color-coral: #ff4d6d;
+  --color-amber: #ffb020;
+
+  --color-background: #050505;
+  --color-foreground: #ededed;
+  --color-card: rgb(255 255 255 / 0.03);
+  --color-card-foreground: #ededed;
+  --color-popover: #0c0c0e;
+  --color-primary: #00f2ff;
+  --color-primary-foreground: #050505;
+  --color-secondary: rgb(255 255 255 / 0.06);
+  --color-secondary-foreground: #ededed;
+  --color-muted: rgb(255 255 255 / 0.05);
+  --color-muted-foreground: #9aa0aa;
+  --color-accent: rgb(0 242 255 / 0.08);
+  --color-accent-foreground: #e6fdff;
+  --color-destructive: #ff4d6d;
+  --color-destructive-foreground: #050505;
+  --color-border: rgb(255 255 255 / 0.08);
+  --color-input: rgb(255 255 255 / 0.14);
+  --color-ring: #00f2ff;
+
+  --font-sans: var(--font-grotesk), ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  --font-display: var(--font-syncopate), var(--font-grotesk), ui-sans-serif, sans-serif;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+
+  --ease-precise: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  * { border-color: var(--color-border); }
+  html { color-scheme: dark; background: var(--color-void); }
+  body {
+    background: var(--color-void);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    position: relative;
+    isolation: isolate;
+  }
+  /* Grid (40px) and noise stay on at all times so no screen looks flat. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, #ffffff08 1px, transparent 1px),
+      linear-gradient(to bottom, #ffffff08 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  h1, h2, h3 { font-family: var(--font-display); text-transform: uppercase; letter-spacing: -0.02em; }
+  h4, h5, h6 { font-family: var(--font-sans); font-weight: 600; }
+  ::selection { background: rgb(0 242 255 / 0.3); color: #fff; }
+  :focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+  input, select, textarea { color-scheme: dark; }
+  option { background: #0c0c0e; color: #ededed; }
+  a { text-underline-offset: 3px; }
+}
+
+@layer components {
+  .glass {
+    background: rgb(255 255 255 / 0.03);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgb(255 255 255 / 0.08);
+  }
+  .text-gradient-hero {
+    background: linear-gradient(100deg, #00f2ff 0%, #ffffff 48%, #bc13fe 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .font-display-tight { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.05em; text-transform: uppercase; }
+  .blob {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(120px);
+    pointer-events: none;
+    opacity: 0.22;
+  }
+
+  /* Neon conic button (outline style): a cyan light traces the border on hover. */
+  .btn-conic { position: relative; overflow: hidden; isolation: isolate; background: transparent; color: #ededed; border: 1px solid rgb(255 255 255 / 0.14); }
+  .btn-conic:hover { color: #ffffff; border-color: transparent; }
+  .btn-conic::after {
+    content: '';
+    position: absolute;
+    inset: -150%;
+    z-index: -2;
+    background: conic-gradient(from 0deg, transparent 0 75%, #00f2ff 100%);
+    opacity: 0;
+    transition: opacity 0.4s var(--ease-precise);
+    animation: sdz-spin 3s linear infinite;
+  }
+  .btn-conic::before {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    border-radius: inherit;
+    background: #050505;
+  }
+  .btn-conic:hover::after, .btn-conic:focus-visible::after { opacity: 1; }
+
+  /* Hero line reveal: each line slides up from its own mask. */
+  .line-mask { display: block; overflow: hidden; padding-bottom: 0.04em; }
+  .line-mask > span { display: block; transform: translateY(100%); animation: sdz-line-up 1.2s var(--ease-expo) forwards; }
+  .line-mask:nth-child(2) > span { animation-delay: 0.12s; }
+  .line-mask:nth-child(3) > span { animation-delay: 0.24s; }
+
+  .pulse-dot { position: relative; }
+  .pulse-dot::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 9999px;
+    border: 1px solid currentColor;
+    animation: sdz-pulse 2s var(--ease-precise) infinite;
+  }
+
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.9s var(--ease-precise), transform 0.9s var(--ease-precise); }
+  .reveal.is-in { opacity: 1; transform: none; }
+
+  .marquee { display: flex; width: max-content; animation: sdz-marquee 40s linear infinite; }
+}
+
+@keyframes sdz-spin { to { transform: rotate(360deg); } }
+@keyframes sdz-line-up { to { transform: translateY(0); } }
+@keyframes sdz-pulse { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(2.2); opacity: 0; } }
+@keyframes sdz-marquee { to { transform: translateX(-50%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .line-mask > span { animation: none; transform: none; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .btn-conic::after, .pulse-dot::after, .marquee { animation: none; }
+  * { scroll-behavior: auto !important; }
+}

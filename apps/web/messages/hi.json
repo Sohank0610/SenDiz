@@ -1,0 +1,20 @@
+{
+  "brand": { "name": "SenDiz", "tagline": "हर जगह शेड्यूल करें। WhatsApp पर क्लाइंट की मंज़ूरी पाएं।" },
+  "auth": {
+    "signIn": "साइन इन करें",
+    "signUp": "खाता बनाएं",
+    "email": "ईमेल",
+    "password": "पासवर्ड",
+    "code": "6 अंकों का कोड",
+    "sendCode": "मुझे कोड ईमेल करें",
+    "verifyCode": "कोड जांचें",
+    "usePassword": "पासवर्ड से साइन इन करें",
+    "useCode": "ईमेल कोड से साइन इन करें",
+    "google": "Google से जारी रखें",
+    "apple": "Apple से जारी रखें",
+    "noAccount": "SenDiz पर नए हैं?",
+    "haveAccount": "पहले से खाता है?",
+    "codeSent": "हमने {email} पर कोड भेजा है। यह 10 मिनट में समाप्त हो जाएगा।"
+  },
+  "nav": { "workspaces": "वर्कस्पेस", "settings": "सेटिंग्स", "signOut": "साइन आउट" }
+}

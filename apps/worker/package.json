@@ -1,0 +1,25 @@
+{
+  "name": "@sendiz/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/index.mjs --external:sharp --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "start": "node dist/index.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sendiz/adapters": "workspace:*",
+    "@sendiz/billing": "workspace:*",
+    "@sendiz/db": "workspace:*",
+    "pg-boss": "^12.43.0",
+    "postgres": "^4.3.0",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "vitest": "^3.2.7"
+  }
+}

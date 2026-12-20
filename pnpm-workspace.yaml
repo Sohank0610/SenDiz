@@ -1,0 +1,18 @@
+packages:
+  - apps/*
+  - packages/*
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - "@tailwindcss/oxide"
+  - unrs-resolver
+overrides:
+  # Next 15 pins postcss 8.4.x, which has known source-map/XSS advisories. Same major, patched.
+  next>postcss: ^8.5.23
+auditConfig:
+  ignoreGhsas:
+    # zod <4.6.6 memory exhaustion on oversized constrained collections. Only reached via
+    # @atproto/api (Bluesky), whose latest release (0.34.2) still requires zod ^3 and no patched
+    # 3.x exists. Exposure: parsing Bluesky PDS responses, which pass through guardedFetch's
+    # 25 MB body cap and 10 s timeout. Our own code uses zod 4.6.7. Re-check on each @atproto bump.
+    - GHSA-mrhx-c7xc-m3w5
