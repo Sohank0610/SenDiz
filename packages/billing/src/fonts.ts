@@ -29,6 +29,7 @@ const FILES: Record<Script, string> = {
 };
 
 let resolvedDir: string | null = null;
+const FONTS_REL = ['..', 'fonts', ''].join('/');
 
 /**
  * Where the .ttf files live: SENDIZ_FONTS_DIR (worker image), next to this package (dev, tests),
@@ -39,7 +40,8 @@ export function fontsDir(): string {
   if (resolvedDir) return resolvedDir;
   const candidates = [
     process.env.SENDIZ_FONTS_DIR,
-    (() => { try { return fileURLToPath(new URL('../fonts/', import.meta.url)); } catch { return undefined; } })(),
+    // A variable (not a literal) so bundlers don't try to treat the folder as an asset import.
+    (() => { try { return fileURLToPath(new URL(FONTS_REL, import.meta.url)); } catch { return undefined; } })(),
     join(process.cwd(), 'packages', 'billing', 'fonts'),
     join(process.cwd(), '..', '..', 'packages', 'billing', 'fonts'),
   ].filter((d): d is string => !!d);

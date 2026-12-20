@@ -10,7 +10,7 @@ import { db } from '@/lib/db';
 import { getCurrentOrg, listMyWorkspaces } from '@/lib/tenancy';
 import { Onboarding } from './onboarding';
 
-export const metadata = { title: 'Get started' };
+export const metadata = { title: 'Get started', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
 /**

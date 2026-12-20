@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { aiCachePrune, approvalReminder, getDb, metaWhatsApp, runApprovalTimers, runDunning } from '@sendiz/db';
+import { aiCachePrune, approvalReminder, runLifecycleEmails, getDb, metaWhatsApp, runApprovalTimers, runDunning } from '@sendiz/db';
 import { mediaAssets } from '@sendiz/db/schema';
 import { and, eq, sql } from '@sendiz/db/orm';
 import { PgBoss } from 'pg-boss';
@@ -56,6 +56,7 @@ const timers = [
   // Analytics: metrics every 6 h for 30 days (checked every 30 min); monthly reports on the 1st.
   every('metrics-pull', 30 * 60_000, () => pullMetrics(deps)),
   every('monthly-reports', 60 * 60_000, () => monthlyReports(deps)),
+  every('lifecycle-emails', 60 * 60_000, () => runLifecycleEmails(deps.db, deps.now(), { appUrl: deps.appUrl, mailer: deps.mailer })),
   // Approvals: auto-approve after the workspace window, one reminder at 24 h, expire old links.
   every('approval-timers', 60_000, () =>
     runApprovalTimers(deps.db, deps.now(), {

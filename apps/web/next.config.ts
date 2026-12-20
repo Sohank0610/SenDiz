@@ -13,6 +13,8 @@ const config: NextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@sendiz/ui', '@sendiz/db', '@sendiz/billing', '@sendiz/adapters', '@sendiz/ai'],
   serverExternalPackages: ['postgres'],
+  // Always render metadata in <head> (not streamed into <body>) so every crawler and audit sees it.
+  htmlLimitedBots: /.*/,
   // Noto fonts for invoice/report PDFs (packages/billing/src/fonts.ts).
   outputFileTracingIncludes: { '/**': ['../../packages/billing/fonts/**'] },
   // Security headers (incl. nonce CSP) are set per request in src/middleware.ts.

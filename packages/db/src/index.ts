@@ -18,3 +18,4 @@ export * from './alerts';
 export * from './portal';
 export * from './analytics';
 export * from './reports';
+export * from './lifecycle';

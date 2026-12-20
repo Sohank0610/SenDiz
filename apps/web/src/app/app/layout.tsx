@@ -9,6 +9,7 @@ import { getCurrentOrg, listMyOrgs, listMyWorkspaces } from '@/lib/tenancy';
 import { AppShell } from '@/components/app/app-shell';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { robots: { index: false, follow: false } };
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();

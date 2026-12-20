@@ -21,7 +21,6 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_URL ?? 'http://localhost:3000'),
   title: { default: 'SenDiz', template: '%s · SenDiz' },
   description: 'Plan it. Schedule it. SenDiz it. Schedule everywhere and get client approval on WhatsApp.',
-  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#050505', colorScheme: 'dark' };

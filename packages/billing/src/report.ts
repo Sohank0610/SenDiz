@@ -34,7 +34,7 @@ const EN: Labels = {
 };
 const LABELS: Record<string, Labels> = {
   en: EN,
-  hinglish: EN,
+  'hi-Latn': EN,
   hi: {
     title: 'मासिक रिपोर्ट', published: 'प्रकाशित पोस्ट', impressions: 'इंप्रेशन', engagements: 'एंगेजमेंट', rate: 'एंगेजमेंट दर',
     byPlatform: 'प्लैटफ़ॉर्म के अनुसार', platform: 'प्लैटफ़ॉर्म', posts: 'पोस्ट', topPosts: 'सबसे अच्छी पोस्ट', bestTimes: 'पोस्ट करने का सबसे अच्छा समय',
@@ -51,7 +51,7 @@ const LABELS: Record<string, Labels> = {
     notEnough: 'இன்னும் போதுமான தரவு இல்லை: முடிவுகளுடன் 20 வெளியிடப்பட்ட பதிவுகள் தேவை.', preparedFor: 'இவருக்காக', failed: 'தோல்வியடைந்த பதிவுகள்',
   },
 };
-const LOCALE: Record<string, string> = { en: 'en-IN', hinglish: 'en-IN', hi: 'hi-IN', mr: 'mr-IN', ta: 'ta-IN', te: 'te-IN', bn: 'bn-IN', gu: 'gu-IN', kn: 'kn-IN' };
+const LOCALE: Record<string, string> = { en: 'en-IN', 'hi-Latn': 'en-IN', hi: 'hi-IN', mr: 'mr-IN', ta: 'ta-IN', te: 'te-IN', bn: 'bn-IN', gu: 'gu-IN', kn: 'kn-IN' };
 
 export function reportLabels(language: string): Labels {
   return LABELS[language] ?? EN;
