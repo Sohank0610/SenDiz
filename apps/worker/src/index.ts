@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { aiCachePrune, approvalReminder, runLifecycleEmails, getDb, metaWhatsApp, runApprovalTimers, runDunning } from '@sendiz/db';
+import { aiCachePrune, approvalReminder, enabledWaveBFromFlags, runLifecycleEmails, getDb, metaWhatsApp, runApprovalTimers, runDunning } from '@sendiz/db';
 import { mediaAssets } from '@sendiz/db/schema';
 import { and, eq, sql } from '@sendiz/db/orm';
 import { PgBoss } from 'pg-boss';
@@ -23,6 +23,7 @@ const boss = new PgBoss({ connectionString: url, schema: 'pgboss' });
 boss.on('error', (e) => console.error(JSON.stringify({ level: 'error', svc: 'worker', msg: 'pg-boss', error: String(e) })));
 await boss.start();
 const deps = depsFromEnv(db, makeEnqueuers(boss));
+const baseEnabled = [...deps.enabledPlatforms]; // from ENABLED_WAVE_B at start-up
 await startQueues(boss, deps);
 
 /** Run `fn` every `ms`, never overlapping itself; errors are logged, not fatal. */
@@ -58,6 +59,12 @@ const timers = [
   every('monthly-reports', 60 * 60_000, () => monthlyReports(deps)),
   every('lifecycle-emails', 60 * 60_000, () => runLifecycleEmails(deps.db, deps.now(), { appUrl: deps.appUrl, mailer: deps.mailer })),
   // Approvals: auto-approve after the workspace window, one reminder at 24 h, expire old links.
+  // Wave B platforms switched on by an admin flag (after app review) join ENABLED_WAVE_B.
+  every('platform-flags', 60_000, async () => {
+    const flagged = (await enabledWaveBFromFlags(deps.db)) as typeof deps.enabledPlatforms;
+    const next = [...new Set([...baseEnabled, ...flagged])];
+    deps.enabledPlatforms.splice(0, deps.enabledPlatforms.length, ...next);
+  }),
   every('approval-timers', 60_000, () =>
     runApprovalTimers(deps.db, deps.now(), {
       remind: approvalReminder(deps.db, {

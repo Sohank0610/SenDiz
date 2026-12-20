@@ -110,7 +110,8 @@
 - Step 6 onboarding done: step 6 schedules the first post and opens a read-only client preview (`/app/w/{slug}/compose/{id}/preview`, approval page + WhatsApp mock); nothing is sent.
 - Step 7 marketing done: landing `/` (spec hero copy, platforms, problem, how it works, features, savings calculator, pricing with INR/USD, FAQ, CTA), `/pricing`, 6 `/vs/*`, 5 `/tools/*` (AI tools: Turnstile + 8/IP/hour + global daily cap `TOOLS_DAILY_MAX`), JSON-LD SoftwareApplication (INR + USD offers) + FAQPage, sitemap, robots, lifecycle emails (welcome, day-1 channel, day-3 post, trial ending/ended). Lighthouse 13 (production build, local): `/` perf 91, `/pricing` 94-98, `/vs/postiz` 91, `/vs/buffer` 91; SEO 100, best practices 100, accessibility 96-100 (contrast fix applied after).
   - Honesty rules applied: testimonials hidden until real ones exist; competitor prices shown only when verified (Postiz); GST wording follows `SELLER_GSTIN` (no GST shown while unregistered); Wave B platforms shown as "rolling out".
-- Remaining: steps 8-9 (admin panel, Wave B adapters).
+- Step 8 admin done: `/admin` (platform_admins + MFA; 404 for everyone else). Org/user search, plan override (reason logged), trial extension, MRR/ARR (INR + USD), churn, trial-to-paid, activation, cost vs revenue (flag > 30%, `INR_PER_USD`, `INFRA_COST_PER_ORG_MICROS`), publishing health, dead-letter retry, rejected-webhook replay, Wave B feature flags (web + worker pick them up within 60 s), Razorpay refunds with credit notes (USD refunds stay in Paddle), read-only logged "view as" (30 min). Grant an admin with `insert into platform_admins (user_id) values ('<uuid>');`.
+- Remaining: step 9 (Wave B adapters).
 
 ## Next phase notes (Phase 5)
 - **Ask first (A4 open items):** is `sendiz.app` registered; the WhatsApp Cloud API setup (direct with Meta or a BSP) and utility-template rates; which Wave B platforms have passed review.

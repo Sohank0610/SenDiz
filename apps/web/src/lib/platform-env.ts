@@ -21,6 +21,21 @@ export function enabledPlatforms(): PlatformId[] {
   return [...WAVE_A, ...((process.env.ENABLED_WAVE_B ?? '').split(',').filter(Boolean) as PlatformId[])];
 }
 
+let flagCache: { at: number; list: PlatformId[] } | null = null;
+
+/**
+ * Wave A + Wave B platforms switched on by ENABLED_WAVE_B or by an admin feature flag
+ * (`platform.<id>`, set only after that platform's app review passes). Cached for 60 s.
+ */
+export async function enabledPlatformsLive(): Promise<PlatformId[]> {
+  if (!flagCache || Date.now() - flagCache.at > 60_000) {
+    const { enabledWaveBFromFlags } = await import('@sendiz/db');
+    const flagged = (await enabledWaveBFromFlags(db()).catch(() => [])) as PlatformId[];
+    flagCache = { at: Date.now(), list: [...new Set([...enabledPlatforms(), ...flagged])] };
+  }
+  return flagCache.list;
+}
+
 export function redirectUri(platform: PlatformId): string {
   return `${process.env.APP_URL}/api/channels/callback/${platform}`;
 }

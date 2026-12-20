@@ -4,7 +4,7 @@ import { channels, mediaAssets, posts, postTargets, timeSlots, workspaces } from
 import { and, eq, gte, inArray } from '@sendiz/db/orm';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import type { DB } from '@sendiz/db';
-import { enabledPlatforms } from './platform-env';
+import { enabledPlatformsLive } from './platform-env';
 
 export interface TargetIssues {
   channelId: string;
@@ -21,6 +21,7 @@ export async function preflightPost(db: DB, postId: string, at: Date, opts: { ig
     .where(eq(postTargets.postId, postId));
   const ids = [...new Set(rows.flatMap((r) => r.t.mediaIds))];
   const media = ids.length ? await db.select().from(mediaAssets).where(inArray(mediaAssets.id, ids)) : [];
+  const live = await enabledPlatformsLive();
   return rows
     .filter((r) => r.t.status !== 'published')
     .map(({ t, c }) => ({
@@ -32,7 +33,7 @@ export async function preflightPost(db: DB, postId: string, at: Date, opts: { ig
         text: t.text,
         thread: (t.thread as string[] | null) ?? null,
         media: media.filter((m) => t.mediaIds.includes(m.id)).map((m) => ({ id: m.id, mime: m.mime, bytes: m.bytes, width: m.width, height: m.height, durationMs: m.durationMs, scanStatus: m.scanStatus === 'rejected' ? 'infected' : m.scanStatus })),
-        enabledPlatforms: enabledPlatforms(),
+        enabledPlatforms: live,
         scheduledAt: at,
         now: new Date(),
       }).filter((i) => !opts.ignore?.includes(i.code)),

@@ -4,7 +4,7 @@ import { buildCsp, generateNonce, securityHeaders } from './lib/security/headers
 import { limit } from './lib/security/rate-limit';
 import { clientIp, originAllowlist } from './lib/security/request';
 
-const PROTECTED = ['/app', '/onboarding'];
+const PROTECTED = ['/app', '/onboarding', '/admin'];
 const isDev = process.env.NODE_ENV !== 'production';
 
 function applySecurityHeaders(res: NextResponse, csp: string) {

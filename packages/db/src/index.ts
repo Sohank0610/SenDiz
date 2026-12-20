@@ -19,3 +19,4 @@ export * from './portal';
 export * from './analytics';
 export * from './reports';
 export * from './lifecycle';
+export * from './admin';
