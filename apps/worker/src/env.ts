@@ -1,4 +1,4 @@
-import { guardedFetch, MemoryStore, MockAdapter, R2Store, realAdapters, WAVE_A, type AdapterResolver, type PlatformId } from '@sendiz/adapters';
+import { guardedFetch, MemoryStore, MockAdapter, R2Store, realAdapters, WAVE_A, waveBAppFromEnv, type AdapterResolver, type PlatformId } from '@sendiz/adapters';
 import { getSecret, resendMailer, type DB } from '@sendiz/db';
 import { mastodonApps, orgApiKeys } from '@sendiz/db/schema';
 import { and, eq } from '@sendiz/db/orm';
@@ -40,6 +40,8 @@ export function depsFromEnv(db: DB, enq: Pick<WorkerDeps, 'enqueue' | 'enqueueSc
       }
       if (platform === 'linkedin') return env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET ? { clientId: env.LINKEDIN_CLIENT_ID, clientSecret: env.LINKEDIN_CLIENT_SECRET } : undefined;
       if (platform === 'telegram') return env.TELEGRAM_BOT_TOKEN ? { clientId: 'bot', clientSecret: env.TELEGRAM_BOT_TOKEN } : undefined;
+      const waveB = waveBAppFromEnv(platform, env);
+      if (waveB) return waveB;
       if (platform === 'mastodon' && typeof meta.instance === 'string') {
         const [app] = await db.select().from(mastodonApps).where(eq(mastodonApps.instance, meta.instance));
         const secret = app ? await getSecret<{ clientSecret: string }>(db, app.secretId) : null;

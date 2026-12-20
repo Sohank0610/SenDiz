@@ -44,7 +44,7 @@ describe('admin panel (Phase 5 step 8)', () => {
   });
 
   it('flags orgs whose cost is above 30% of revenue', async () => {
-    const rows = await costVsRevenue(t.db, NOW, { INR_PER_USD: '84' } as NodeJS.ProcessEnv);
+    const rows = await costVsRevenue(t.db, NOW, { FX_USD_INR: '84' } as NodeJS.ProcessEnv);
     const acme = rows.find((r) => r.orgId === usOrg)!;
     const chai = rows.find((r) => r.orgId === inOrg)!;
     expect(acme.flagged).toBe(true);

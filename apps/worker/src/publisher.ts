@@ -116,7 +116,7 @@ export async function processTarget(deps: WorkerDeps, targetId: string): Promise
   const app = await deps.appCredentials(platform, ctx.post.orgId, ctx.channel.meta as Record<string, unknown>);
   const utm = ctx.post.utm as { campaign?: string; content?: string } | null;
   const tag = (s: string) => applyUtm(s, utm?.campaign ? { source: platform, campaign: utm.campaign, content: utm.content } : null);
-  const media: MediaItem[] = ctx.media.map((m) => ({ id: m.id, mime: m.mime, bytes: m.bytes, width: m.width, height: m.height, durationMs: m.durationMs, load: () => deps.store.get(m.r2Key) }));
+  const media: MediaItem[] = ctx.media.map((m) => ({ id: m.id, mime: m.mime, bytes: m.bytes, width: m.width, height: m.height, durationMs: m.durationMs, load: () => deps.store.get(m.r2Key), publicUrl: () => deps.store.presignGet(m.r2Key, 900) }));
 
   try {
     const res = await adapter.publish(

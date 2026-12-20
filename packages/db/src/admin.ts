@@ -137,11 +137,11 @@ export const COST_FLAG_RATIO = 0.3;
 /**
  * Cost per org vs revenue over the last 30 days (spec B7 cost rule: ≤ 30%). Cost = AI + X +
  * WhatsApp usage (micro-USD) + INFRA_COST_PER_ORG_MICROS. Revenue = taxable value of invoices,
- * INR converted at INR_PER_USD (an admin setting, not a live rate).
+ * INR converted at FX_USD_INR (an admin setting, not a live rate).
  */
 export async function costVsRevenue(db: DB, now = new Date(), env = process.env) {
   const since = new Date(now.getTime() - 30 * DAY);
-  const inrPerUsd = Number(env.INR_PER_USD ?? 84) || 84;
+  const inrPerUsd = Number(env.FX_USD_INR ?? 84) || 84;
   const infra = Number(env.INFRA_COST_PER_ORG_MICROS ?? 0) || 0;
   const cost = await db
     .select({ orgId: usageEvents.orgId, micros: sql<number>`coalesce(sum(${usageEvents.costMicrosUsd}),0)::bigint` })

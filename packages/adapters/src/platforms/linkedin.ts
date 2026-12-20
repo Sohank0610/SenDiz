@@ -60,7 +60,8 @@ export const linkedinAdapter: PlatformAdapter = {
 
   async publish(input, ctx) {
     const token = str(input.credentials.accessToken, 'LinkedIn token');
-    const author = `urn:li:person:${str(input.meta.personId ?? input.meta.externalId, 'LinkedIn member id')}`;
+    // Company Pages (linkedin-pages.ts) reuse this with an organization author.
+    const author = typeof input.meta.authorUrn === 'string' ? input.meta.authorUrn : `urn:li:person:${str(input.meta.personId ?? input.meta.externalId, 'LinkedIn member id')}`;
     let content: Record<string, unknown> | undefined;
     const image = input.media[0];
     if (image) {

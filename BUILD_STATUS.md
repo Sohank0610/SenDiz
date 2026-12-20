@@ -5,7 +5,7 @@
 | 2 Core value | done (verification limits below) | 2026-12-20 | 9/9 pass in automated tests | 99 tests pass; typecheck, lint, web build and worker bundle pass; `pnpm audit` passes with 1 documented exception (see below). Real platform accounts, R2, ClamAV and the Docker images not yet exercised live |
 | 3 AI + quotas | done (live AI not yet run, see below) | 2026-12-20 | 7/7 pass in automated tests (scripted model) | 128 tests pass (2 live-AI tests skipped); typecheck, lint, web build and worker bundle pass; `pnpm audit` passes with the same 1 documented exception. Live Anthropic calls not run (no key here; billed) |
 | 4 Billing | done (live provider flows not yet run, see below) | 2026-12-20 | 4/5 pass in automated tests · 1 blocked: Razorpay/Paddle test-mode flows need sandbox accounts | 154 tests pass (2 live-AI skipped); typecheck, lint, web build and worker bundle pass; `pnpm audit` same 1 exception |
-| 5 Growth | not started | | | |
+| 5 Growth | done (live WhatsApp/Telegram/Wave B not yet run, see below) | 2026-12-21 | 9/9 pass (Lighthouse measured locally on a production build) | 211 tests pass (2 live-AI skipped); typecheck, lint, web build and worker bundle pass; `pnpm audit` same 1 exception. Wave B platforms built behind flags (off) |
 | 6 Ship | not started | | | |
 
 ## Phase 1 exit checks (2026-12-20)
@@ -99,7 +99,7 @@
 - **WhatsApp (2026-12-20):** **direct with Meta** (WhatsApp Cloud API, the user's own WABA and number). The utility-template rate is an env value (`WHATSAPP_UTILITY_RATE_MICROS`) used only for cost tracking; the user hasn't given a rate yet.
 - **Wave B approvals (2026-12-20):** the answer ticked "None yet" together with every platform group, which contradicts itself. Safe reading: **all 8 Wave B adapters are built behind per-platform flags that start off**. The user switches each one on in the admin panel (or with `ENABLED_WAVE_B`) once its app review is confirmed.
 
-## Phase 5 progress (in progress, 2026-12-20)
+## Phase 5 build log (2026-12-20 to 2026-12-21)
 - UI redesign foundation done: dark theme tokens (globals.css), Syncopate + Space Grotesk, noise + grid layers, glass cards, dark logo variants in `apps/web/public/brand/`, app icon, app shell, sign-in/up/onboarding/invite/MFA frame.
 - Step 1 approvals done: migrations 0012/0013; `packages/db/src/approvals.ts`, `diff.ts`, `approval-delivery.ts`; public `/approve/[token]` page; approvals panel on the edit-post page; reviewers panel; bulk send in the queue; worker approval timers + publish guard.
 - Step 2 WhatsApp done: `packages/db/src/whatsapp.ts`, webhook `/api/webhooks/whatsapp` (GET challenge, POST HMAC).
@@ -110,15 +110,28 @@
 - Step 6 onboarding done: step 6 schedules the first post and opens a read-only client preview (`/app/w/{slug}/compose/{id}/preview`, approval page + WhatsApp mock); nothing is sent.
 - Step 7 marketing done: landing `/` (spec hero copy, platforms, problem, how it works, features, savings calculator, pricing with INR/USD, FAQ, CTA), `/pricing`, 6 `/vs/*`, 5 `/tools/*` (AI tools: Turnstile + 8/IP/hour + global daily cap `TOOLS_DAILY_MAX`), JSON-LD SoftwareApplication (INR + USD offers) + FAQPage, sitemap, robots, lifecycle emails (welcome, day-1 channel, day-3 post, trial ending/ended). Lighthouse 13 (production build, local): `/` perf 91, `/pricing` 94-98, `/vs/postiz` 91, `/vs/buffer` 91; SEO 100, best practices 100, accessibility 96-100 (contrast fix applied after).
   - Honesty rules applied: testimonials hidden until real ones exist; competitor prices shown only when verified (Postiz); GST wording follows `SELLER_GSTIN` (no GST shown while unregistered); Wave B platforms shown as "rolling out".
-- Step 8 admin done: `/admin` (platform_admins + MFA; 404 for everyone else). Org/user search, plan override (reason logged), trial extension, MRR/ARR (INR + USD), churn, trial-to-paid, activation, cost vs revenue (flag > 30%, `INR_PER_USD`, `INFRA_COST_PER_ORG_MICROS`), publishing health, dead-letter retry, rejected-webhook replay, Wave B feature flags (web + worker pick them up within 60 s), Razorpay refunds with credit notes (USD refunds stay in Paddle), read-only logged "view as" (30 min). Grant an admin with `insert into platform_admins (user_id) values ('<uuid>');`.
-- Remaining: step 9 (Wave B adapters).
+- Step 8 admin done: `/admin` (platform_admins + MFA; 404 for everyone else). Org/user search, plan override (reason logged), trial extension, MRR/ARR (INR + USD), churn, trial-to-paid, activation, cost vs revenue (flag > 30%, `FX_USD_INR`, `INFRA_COST_PER_ORG_MICROS`), publishing health, dead-letter retry, rejected-webhook replay, Wave B feature flags (web + worker pick them up within 60 s), Razorpay refunds with credit notes (USD refunds stay in Paddle), read-only logged "view as" (30 min). Grant an admin with `insert into platform_admins (user_id) values ('<uuid>');`.
+- Step 9 Wave B done: adapters for Facebook Pages, Instagram, Threads (`platforms/meta.ts`), LinkedIn Pages (`linkedin-pages.ts`), YouTube and Google Business Profile (`google.ts`), TikTok (`tiktok.ts`), Pinterest (`pinterest.ts`), built from each platform's official API docs (clean-room). OAuth connect + callback (`lib/wave-b.ts`; one channel per Page, location or board). All stay off until enabled by an admin flag or `ENABLED_WAVE_B`; pre-flight, connect and callback all check. Media for Instagram/Threads/GBP comes from a 15-minute signed URL (`MediaItem.publicUrl`).
 
-## Next phase notes (Phase 5)
-- **Ask first (A4 open items):** is `sendiz.app` registered; the WhatsApp Cloud API setup (direct with Meta or a BSP) and utility-template rates; which Wave B platforms have passed review.
-- **UI redesign:** ask the user for the UI design prompt, the layout reference image, the logo and the tagline, then deploy to `sendiz.vercel.app` once production keys exist.
-- WhatsApp metering: `credit_balances.wa_messages_*` and the `wa_message` usage kind exist; packs (`wa500`) are wired through checkout.
-- Admin panel: add a refund action (`Razorpay.refund` + `issueCreditNote`) and the cost-vs-revenue flag (usage_events cost vs paid invoices).
-- Embed Noto fonts for Devanagari/Tamil PDFs (reports and invoices).
+## Phase 5 exit checks (2026-12-21)
+| Check | Result | Evidence |
+|---|---|---|
+| WhatsApp Approve → `approved` in under 10 s and scheduled | Pass | `packages/db/test/whatsapp.test.ts` (webhook button → scheduled; measured well under 10 s) |
+| Expired, password-protected and reused tokens rejected | Pass | `packages/db/test/approvals.test.ts` (expiry, wrong/missing password, lock after 10, single use) |
+| Auto-approve timer fires | Pass | `approvals.test.ts` (12 h window; reminder once at 24 h; links expire) |
+| A post that requires approval can't publish until approved | Pass | `approvals.test.ts` + `apps/worker/test/approvals.test.ts` (forced into the queue → blocked; approved → published) |
+| Portal client of workspace A sees nothing from B | Pass | `packages/db/test/portal.test.ts` (data scoped, token and cookie can't cross workspaces) |
+| White-label PDF contains no "SenDiz" | Pass | `packages/billing/test/report.test.ts` (text, title, producer, creator, author) + `analytics.test.ts` |
+| Devanagari and Tamil PDFs render correctly | Pass | Embedded Noto + fontkit Indic shaper; rendered to PNG and checked by eye (conjuncts, matra order, Tamil two-part vowels) |
+| Scheduling correct across a DST change | Pass | `apps/web/test/dst.test.ts` + `analytics.test.ts` (New York spring-forward, London fall-back, IST) |
+| Lighthouse ≥ 90 on `/`, `/pricing`, `/vs/*` | Pass (local) | Lighthouse 13, production build on this machine: performance 91 / 94-98 / 91 (`/vs/buffer`, `/vs/postiz`), SEO 100, best practices 100, accessibility 96-100. Re-run on the deployed site |
+
+**Not exercised live (need accounts or keys):** Meta WhatsApp Cloud API (templates `sendiz_approval_request`, `sendiz_alert` must be created and approved in WhatsApp Manager), Telegram bot webhook, all Wave B platforms (app reviews), Resend, R2.
+
+## Next phase notes (Phase 6)
+- Meta data-deletion endpoint, DPDP/GDPR (consent log, grievance page, export, 30-day purge incl. AI cache and tokens), seed script, status page + Sentry, ZAP + Trivy, README and `.env.example` completeness, full Part D test list.
+- Deploy to `sendiz.vercel.app` once production keys exist (decision recorded above). The worker runs on Coolify or another always-on host.
+- Still waiting on the user: CA confirmation (SAC/LUT), real testimonials, WhatsApp template approval, Wave B app reviews.
 
 ## Phase 3 notes
 - AI: `ANTHROPIC_API_KEY` required; live AI tests via `SENDIZ_LIVE_AI=1`. Credit packs now carry across months until they expire (12 months).

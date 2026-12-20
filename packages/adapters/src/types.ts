@@ -55,6 +55,11 @@ export interface MediaItem {
   altText?: string | null;
   /** Loads the file contents (from R2) only when the adapter needs to upload it. */
   load(): Promise<Uint8Array<ArrayBuffer>>;
+  /**
+   * A short-lived (≤ 15 min) signed URL, for platforms that fetch media themselves
+   * (Instagram, Threads, Google Business Profile). Supplied by the worker.
+   */
+  publicUrl?: () => Promise<string>;
 }
 
 export interface PublishInput {

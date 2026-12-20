@@ -1,5 +1,5 @@
 import 'server-only';
-import { guardedFetch, MemoryStore, R2Store, WAVE_A, type AppCredentials, type ObjectStore, type PlatformId } from '@sendiz/adapters';
+import { guardedFetch, MemoryStore, R2Store, WAVE_A, waveBAppFromEnv, type AppCredentials, type ObjectStore, type PlatformId } from '@sendiz/adapters';
 import { getSecret } from '@sendiz/db';
 import { mastodonApps, orgApiKeys } from '@sendiz/db/schema';
 import { and, eq } from '@sendiz/db/orm';
@@ -53,6 +53,8 @@ export async function appCredentials(platform: PlatformId, orgId: string, instan
   }
   if (platform === 'linkedin') return env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET ? { clientId: env.LINKEDIN_CLIENT_ID, clientSecret: env.LINKEDIN_CLIENT_SECRET } : undefined;
   if (platform === 'telegram') return env.TELEGRAM_BOT_TOKEN ? { clientId: 'bot', clientSecret: env.TELEGRAM_BOT_TOKEN } : undefined;
+  const waveB = waveBAppFromEnv(platform, env);
+  if (waveB) return waveB;
   if (platform === 'mastodon' && instance) {
     const [app] = await db().select().from(mastodonApps).where(eq(mastodonApps.instance, instance));
     const s = app ? await getSecret<{ clientSecret: string }>(db(), app.secretId) : null;

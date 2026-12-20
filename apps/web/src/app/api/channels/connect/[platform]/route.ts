@@ -7,7 +7,9 @@ import { getSessionUser } from '@/lib/auth';
 import { assertChannelQuota } from '@/lib/channels';
 import { db } from '@/lib/db';
 import { pkce, saveOAuthState } from '@/lib/oauth-state';
-import { appCredentials, redirectUri, ssrfFetch } from '@/lib/platform-env';
+import { appCredentials, enabledPlatformsLive, redirectUri, ssrfFetch } from '@/lib/platform-env';
+import { NEEDS_PKCE, WAVE_B, waveBAuthorizeUrl } from '@/lib/wave-b';
+import type { PlatformId } from '@sendiz/adapters';
 import { limit } from '@/lib/security/rate-limit';
 
 /** Start an OAuth connection. GET /api/channels/connect/{x|linkedin|mastodon}?workspace=<id>&instance=<host>&return=<path> */
@@ -53,6 +55,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
       }
       const state = await saveOAuthState({ platform, workspaceId, userId: user.id, instance, returnTo });
       return NextResponse.redirect(mastodonAuthorizeUrl({ instance, clientId: app.clientId, redirectUri: redirectUri('mastodon'), state }));
+    }
+    if (WAVE_B.includes(platform as PlatformId)) {
+      const p = platform as PlatformId;
+      // Behind a feature flag until the platform's app review passes (admin panel or ENABLED_WAVE_B).
+      if (!(await enabledPlatformsLive()).includes(p)) return back('This platform is coming soon. We are finishing its app review.');
+      const app = await appCredentials(p, access.orgId);
+      if (!app) return back('This platform is not configured yet.');
+      const pk = NEEDS_PKCE.includes(p) ? pkce() : null;
+      const state = await saveOAuthState({ platform, workspaceId, userId: user.id, verifier: pk?.verifier, returnTo });
+      return NextResponse.redirect(waveBAuthorizeUrl(p, app, redirectUri(p), state, pk?.challenge));
     }
     return back('That platform cannot be connected this way.');
   } catch (e) {

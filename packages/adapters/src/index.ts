@@ -14,6 +14,11 @@ export { mastodonAuthorizeUrl, mastodonExchangeCode, mastodonInstanceInfo, masto
 export { blueskyConnect, BSKY_DEFAULT_SERVICE } from './platforms/bluesky';
 export { telegramConnect } from './platforms/telegram';
 export { discordConnect } from './platforms/discord';
+export { facebookExchangeCode, instagramExchangeCode, metaAuthorizeUrl, threadsAuthorizeUrl, threadsExchangeCode, FACEBOOK_SCOPES, INSTAGRAM_SCOPES } from './platforms/meta';
+export { linkedinPagesAuthorizeUrl, linkedinPagesExchangeCode } from './platforms/linkedin-pages';
+export { gbpExchangeCode, googleAuthorizeUrl, youtubeExchangeCode, youtubeSnippet, GBP_SCOPES, YOUTUBE_SCOPES } from './platforms/google';
+export { tiktokAuthorizeUrl, tiktokExchangeCode } from './platforms/tiktok';
+export { pinterestAuthorizeUrl, pinterestExchangeCode } from './platforms/pinterest';
 export * from './preflight';
 export * from './media/storage';
 export * from './media/clamav';

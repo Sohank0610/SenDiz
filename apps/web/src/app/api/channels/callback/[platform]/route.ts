@@ -4,10 +4,11 @@ import { mastodonApps } from '@sendiz/db/schema';
 import { eq } from '@sendiz/db/orm';
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { saveChannel } from '@/lib/channels';
+import { assertChannelQuota, saveChannel } from '@/lib/channels';
+import { WAVE_B, waveBExchange } from '@/lib/wave-b';
 import { db } from '@/lib/db';
 import { takeOAuthState } from '@/lib/oauth-state';
-import { appCredentials, redirectUri, ssrfFetch } from '@/lib/platform-env';
+import { appCredentials, enabledPlatformsLive, redirectUri, ssrfFetch } from '@/lib/platform-env';
 import { clientIp } from '@/lib/security/request';
 
 /** OAuth return URL. The state cookie binds the callback to the user and workspace that started it. */
@@ -24,6 +25,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
   try {
     // Re-check: role may have changed during the redirect.
     const access = await requireRole(db(), { userId: user.id, workspaceId: s.workspaceId, minWorkspaceRole: 'manager' });
+    if (WAVE_B.includes(platform as PlatformId)) {
+      const p = platform as PlatformId;
+      if (!(await enabledPlatformsLive()).includes(p)) return to(s.returnTo, `connect_error=${encodeURIComponent('This platform is coming soon.')}`);
+      const results = await waveBExchange(p, { code, redirectUri: redirectUri(p), codeVerifier: s.verifier }, { fetch, app: await appCredentials(p, access.orgId) });
+      let saved = 0;
+      for (const r of results) {
+        try {
+          if (saved > 0) await assertChannelQuota(access.orgId); // the first was checked before the redirect
+          await saveChannel({ orgId: access.orgId, workspaceId: s.workspaceId, userId: user.id, platform: p, result: r, ip: clientIp(req.headers) });
+          saved++;
+        } catch (e) {
+          if (saved === 0) throw e;
+          return to(s.returnTo, `connected=${platform}&connect_error=${encodeURIComponent(`Connected ${saved} of ${results.length}. ${(e as Error).message}`.slice(0, 200))}`);
+        }
+      }
+      return to(s.returnTo, `connected=${platform}`);
+    }
     let result: ConnectResult;
     if (platform === 'x') {
       const app = await appCredentials('x', access.orgId);
