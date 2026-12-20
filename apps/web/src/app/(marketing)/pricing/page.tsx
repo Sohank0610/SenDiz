@@ -22,7 +22,7 @@ export default function PricingPage() {
     <div className="mx-auto flex max-w-7xl flex-col gap-20 px-5 pb-24 pt-32 sm:px-8">
       <JsonLd data={[softwareJsonLd(), faqJsonLd(faq(!!process.env.SELLER_GSTIN))]} />
       <header className="mx-auto flex max-w-3xl flex-col items-center gap-5 text-center">
-        <h1 className="font-display-tight text-gradient-hero text-[clamp(2rem,5vw,4rem)] leading-none">Pricing</h1>
+        <h1 className="font-display-tight text-gradient-hero text-[clamp(1.5rem,5vw,4rem)] leading-none">Pricing</h1>
         <p className="text-lg font-light text-foreground/80">Pay per brand, never per person. Every paid plan includes unlimited teammates. Yearly billing gives you 2 months free.</p>
       </header>
       <PricingTable plans={pricingPlans()} defaultCurrency="INR" gstNote={gstNote()} />

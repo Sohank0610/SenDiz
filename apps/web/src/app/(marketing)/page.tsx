@@ -33,14 +33,14 @@ export default function Home() {
             <span aria-hidden className="pulse-dot size-1.5 rounded-full bg-cyan" />
             {HERO.badge}
           </p>
-          <h1 className="font-display-tight text-gradient-hero text-[clamp(2.1rem,7.2vw,6.6rem)] leading-[0.98]">
+          <h1 className="font-display-tight text-gradient-hero text-[clamp(1.45rem,7vw,6.6rem)] leading-[0.98]">
             {HERO.title.map((line) => (
               <span key={line} className="line-mask"><span>{line}</span></span>
             ))}
           </h1>
           <p className="max-w-2xl text-lg font-light leading-relaxed text-foreground/80 sm:text-xl">{HERO.subhead}</p>
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <Link href="/signup" className="rounded-md bg-primary px-8 py-4 text-[12px] font-semibold uppercase tracking-[0.3em] text-primary-foreground transition-shadow hover:shadow-[0_0_32px_rgb(0_242_255/0.5)]">
+            <Link href="/signup" className="rounded-md bg-primary px-6 py-4 text-[12px] font-semibold uppercase tracking-[0.16em] text-primary-foreground transition-shadow hover:shadow-[0_0_32px_rgb(0_242_255/0.5)] sm:px-8 sm:tracking-[0.3em]">
               {HERO.cta}
             </Link>
             <Link href="/pricing" className="btn-conic rounded-md px-6 py-4 text-[12px] font-semibold uppercase tracking-[0.2em]">See pricing</Link>
@@ -140,8 +140,8 @@ export default function Home() {
       <section className="relative overflow-hidden px-5 py-32 text-center sm:px-8">
         <div aria-hidden className="blob left-1/2 top-1/2 size-[30rem] -translate-x-1/2 -translate-y-1/2 bg-neon" />
         <Reveal className="relative mx-auto flex max-w-5xl flex-col items-center gap-10">
-          <h2 className="font-display-tight text-[clamp(2rem,6vw,5.5rem)] leading-[0.98]">Plan it. Schedule it. SenDiz it.</h2>
-          <Link href="/signup" className="rounded-md bg-primary px-10 py-5 text-[12px] font-semibold uppercase tracking-[0.3em] text-primary-foreground transition-shadow hover:shadow-[0_0_40px_rgb(0_242_255/0.5)]">
+          <h2 className="font-display-tight text-[clamp(1.4rem,6vw,5.5rem)] leading-[0.98]">Plan it. Schedule it. SenDiz it.</h2>
+          <Link href="/signup" className="rounded-md bg-primary px-6 py-5 text-[12px] font-semibold uppercase tracking-[0.16em] sm:px-10 sm:tracking-[0.3em] text-primary-foreground transition-shadow hover:shadow-[0_0_40px_rgb(0_242_255/0.5)]">
             {HERO.cta}
           </Link>
         </Reveal>

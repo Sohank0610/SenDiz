@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function ToolsIndex() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-10 px-5 pb-24 pt-32 sm:px-8">
-      <h1 className="font-display-tight text-[clamp(1.8rem,4.6vw,3.6rem)] leading-none">Free tools</h1>
+      <h1 className="font-display-tight text-[clamp(1.35rem,4.6vw,3.6rem)] leading-none">Free tools</h1>
       <ul className="grid gap-4 sm:grid-cols-2">
         {TOOLS.map((t) => (
           <li key={t.slug}>

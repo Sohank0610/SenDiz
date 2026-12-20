@@ -40,7 +40,7 @@ export default async function VsPage({ params }: { params: Promise<{ slug: strin
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-12 px-5 pb-24 pt-32 sm:px-8">
       <header className="flex flex-col gap-5">
-        <h1 className="font-display-tight text-[clamp(1.8rem,4.6vw,3.6rem)] leading-none">SenDiz vs {c.name}</h1>
+        <h1 className="font-display-tight text-[clamp(1.35rem,4.6vw,3.6rem)] leading-none">SenDiz vs {c.name}</h1>
         <p className="max-w-2xl text-lg font-light text-foreground/80">
           {c.name} is a solid choice for {c.focus.toLowerCase()}. SenDiz is built for agencies that need client sign-off on WhatsApp, captions in Indian languages and one flat price as they add brands.
         </p>

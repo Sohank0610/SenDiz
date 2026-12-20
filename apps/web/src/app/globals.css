@@ -50,7 +50,8 @@
 
 @layer base {
   * { border-color: var(--color-border); }
-  html { color-scheme: dark; background: var(--color-void); }
+  html { color-scheme: dark; background: var(--color-void); overflow-x: clip; }
+  body { overflow-x: clip; }
   body {
     background: var(--color-void);
     color: var(--color-foreground);

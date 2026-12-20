@@ -32,7 +32,7 @@ export function SiteHeader() {
         </nav>
         <div className="flex items-center gap-3">
           <Link href="/login" className="hidden text-[12px] font-semibold uppercase tracking-[0.2em] text-foreground/75 hover:text-primary sm:inline">Sign in</Link>
-          <Link href="/signup" className="rounded-md bg-primary px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-foreground transition-shadow hover:shadow-[0_0_24px_rgb(0_242_255/0.45)]">Start free</Link>
+          <Link href="/signup" className="whitespace-nowrap rounded-md bg-primary px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] sm:px-4 sm:tracking-[0.18em] text-primary-foreground transition-shadow hover:shadow-[0_0_24px_rgb(0_242_255/0.45)]">Start free</Link>
         </div>
       </div>
     </header>
