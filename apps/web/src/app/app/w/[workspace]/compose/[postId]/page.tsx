@@ -27,7 +27,7 @@ export default async function EditPostPage({ params, searchParams }: { params: P
   return (
     <>
       <Composer workspace={{ id: ws.id, slug: ws.slug, timezone: ws.timezone, primaryLanguage: ws.primaryLanguage }} channels={chans} canSchedule={access.workspaceRole === 'manager'} post={post} retryTargetId={sp.retry ?? null} initialLocal={post.scheduledLocal} />
-      {approval && <ApprovalPanel workspaceId={ws.id} data={approval} role={access.workspaceRole} />}
+      {approval && <ApprovalPanel workspaceId={ws.id} data={approval} role={access.workspaceRole} previewHref={`/app/w/${ws.slug}/compose/${postId}/preview`} />}
     </>
   );
 }

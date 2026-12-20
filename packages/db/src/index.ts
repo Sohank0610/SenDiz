@@ -16,3 +16,5 @@ export * from './whatsapp';
 export * from './approval-delivery';
 export * from './alerts';
 export * from './portal';
+export * from './analytics';
+export * from './reports';

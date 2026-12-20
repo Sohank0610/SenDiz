@@ -8,6 +8,7 @@ import { WorkspaceForm } from '@/components/app/workspace-form';
 import { ChannelsPanel, type ChannelRow } from '@/components/workspace/channels-panel';
 import { createOrgAction, finishAiStepAction, finishChannelStepAction, setUserTypeAction } from '@/server/org';
 import { FirstPostStep } from './first-post-step';
+import { SchedulePreviewStep } from './schedule-preview-step';
 
 const COUNTRIES: [string, string][] = [
   ['IN', 'India'], ['US', 'United States'], ['GB', 'United Kingdom'], ['AE', 'United Arab Emirates'],
@@ -24,8 +25,8 @@ const USER_TYPES = [
 
 function Steps({ step }: { step: number }) {
   return (
-    <ol className="mb-2 flex gap-2" aria-label={`Step ${step} of 5`}>
-      {[1, 2, 3, 4, 5].map((n) => (
+    <ol className="mb-2 flex gap-2" aria-label={`Step ${step} of 6`}>
+      {[1, 2, 3, 4, 5, 6].map((n) => (
         <li key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? 'bg-primary' : 'bg-muted'}`} />
       ))}
     </ol>
@@ -39,10 +40,12 @@ export function Onboarding({
   channels,
   telegramBot,
   notice,
+  firstPostId,
 }: {
-  step: 1 | 2 | 3 | 4 | 5;
+  step: 1 | 2 | 3 | 4 | 5 | 6;
+  firstPostId?: string | null;
   org: { id: string; country: string } | null;
-  firstWorkspace?: { id: string; slug: string; primaryLanguage: string } | null;
+  firstWorkspace?: { id: string; slug: string; primaryLanguage: string; timezone?: string } | null;
   channels?: ChannelRow[];
   telegramBot?: string;
   notice?: { tone: 'success' | 'error'; text: string };
@@ -82,6 +85,12 @@ export function Onboarding({
           <>
             <CardTitle>Write your first post with AI</CardTitle>
             <CardDescription>Tell us what&apos;s new and we&apos;ll draft three options in your brand&apos;s language.</CardDescription>
+          </>
+        )}
+        {step === 6 && (
+          <>
+            <CardTitle>Schedule it, then see what your client sees</CardTitle>
+            <CardDescription>Pick a time. Then open the page your client gets to approve it, with no login needed.</CardDescription>
           </>
         )}
         {step === 3 && (
@@ -175,6 +184,7 @@ export function Onboarding({
             })}
           />
         )}
+        {step === 6 && firstWorkspace && firstPostId && <SchedulePreviewStep workspace={firstWorkspace} postId={firstPostId} />}
       </CardContent>
     </Card>
   );

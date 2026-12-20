@@ -48,8 +48,9 @@ export function FirstPostStep({ workspace, channelIds, onSkip }: { workspace: { 
               <Button type="button" size="sm" className="justify-self-start" disabled={pending} onClick={() => start(async () => {
                 const r = await savePostAction({ workspaceId: workspace.id, postId: null, baseText: text, targets: channelIds.map((channelId) => ({ channelId, text, mediaIds: [] })) });
                 if (!r.ok) return setError(r.error);
-                await finishAiStepAction();
-                router.replace(`/app/w/${workspace.slug}/compose/${r.data.postId}`);
+                await finishAiStepAction(r.data.postId);
+                router.replace('/onboarding');
+                router.refresh();
               })}>Use this draft</Button>
             </li>
           ))}

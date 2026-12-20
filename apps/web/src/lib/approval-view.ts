@@ -1,7 +1,7 @@
 import 'server-only';
 import { PLANS } from '@sendiz/billing';
 import { diffWords, type ApprovalView, type DiffPart } from '@sendiz/db';
-import { approvalItems, channels, comments, mediaAssets, organizations, postVersions, reviewers, workspaces } from '@sendiz/db/schema';
+import { approvalItems, channels, comments, mediaAssets, organizations, posts, postTargets, postVersions, reviewers, workspaces } from '@sendiz/db/schema';
 import { and, asc, desc, eq, inArray, lt } from '@sendiz/db/orm';
 import { db } from './db';
 import { objectStore } from './platform-env';
@@ -89,4 +89,29 @@ export async function buildPublicApproval(view: ApprovalView): Promise<PublicApp
     expiresAt: view.expiresAt.toISOString(),
     items,
   };
+}
+
+/**
+ * Read-only preview of what a client would see for one post (onboarding step 6 and the composer).
+ * Built straight from the post: no approval request is created and nothing changes.
+ * Caller must have checked workspace access.
+ */
+export async function buildPostPreview(workspaceId: string, postId: string): Promise<PublicApproval | null> {
+  const d = db();
+  const [p] = await d.select().from(posts).where(and(eq(posts.id, postId), eq(posts.workspaceId, workspaceId)));
+  if (!p) return null;
+  const [ws] = await d.select({ orgId: workspaces.orgId }).from(workspaces).where(eq(workspaces.id, workspaceId));
+  const ts = await d.select().from(postTargets).where(eq(postTargets.postId, postId)).orderBy(asc(postTargets.channelId));
+  return buildPublicApproval({
+    requestId: 'preview',
+    orgId: ws!.orgId,
+    workspaceId,
+    reviewerId: null,
+    reviewerName: null,
+    channel: 'link',
+    expiresAt: new Date(Date.now() + 14 * 86_400_000),
+    note: null,
+    needsPassword: false,
+    items: [{ postId, version: p.version, decision: 'pending', baseText: p.baseText, scheduledAt: p.scheduledAt, stale: false, targets: ts.map((t) => ({ channelId: t.channelId, text: t.text, mediaIds: t.mediaIds })) }],
+  });
 }

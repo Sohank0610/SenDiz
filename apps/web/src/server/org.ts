@@ -129,10 +129,24 @@ export async function updateProfileAction(input: z.input<typeof profileSchema>) 
 
 /** Onboarding step 4 finished or skipped. */
 /** Onboarding step 5 done (first AI post written or skipped). */
-export async function finishAiStepAction() {
+/** Step 5 done. With a post id, onboarding continues to step 6 (schedule + client preview). */
+export async function finishAiStepAction(postId?: string) {
   return run(async () => {
     await currentUserOrThrow();
-    (await cookies()).set('sdz_onb_ai', 'done', COOKIE_OPTS);
+    const jar = await cookies();
+    jar.set('sdz_onb_ai', 'done', COOKIE_OPTS);
+    if (postId && /^[0-9a-f-]{36}$/i.test(postId)) jar.set('sdz_onb_post', postId, COOKIE_OPTS);
+    else jar.set('sdz_onb_preview', 'done', COOKIE_OPTS);
+    return undefined;
+  });
+}
+
+export async function finishPreviewStepAction() {
+  return run(async () => {
+    await currentUserOrThrow();
+    const jar = await cookies();
+    jar.set('sdz_onb_preview', 'done', COOKIE_OPTS);
+    jar.delete('sdz_onb_post');
     return undefined;
   });
 }

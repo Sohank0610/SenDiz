@@ -10,7 +10,7 @@ type Choice = { decision: 'approved' | 'changes_requested' | null; comment: stri
 
 const fmt = (iso: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 
-export function ApprovalClient({ token, initial, needsPassword }: { token: string; initial: PublicApproval | null; needsPassword: boolean }) {
+export function ApprovalClient({ token, initial, needsPassword, preview = false }: { token: string; initial: PublicApproval | null; needsPassword: boolean; preview?: boolean }) {
   const [data, setData] = useState(initial);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +52,7 @@ export function ApprovalClient({ token, initial, needsPassword }: { token: strin
   const submit = (all?: 'approved') =>
     start(async () => {
       setError(null);
+      if (preview) return setError('This is a preview. Your client\u2019s buttons work exactly like this; nothing was sent.');
       const decisions = all
         ? open.map((i) => ({ postId: i.postId, decision: 'approved' as const, comment: choices[i.postId]?.comment || null }))
         : chosen.map((i) => ({ postId: i.postId, decision: choices[i.postId]!.decision!, comment: choices[i.postId]!.comment || null }));
@@ -62,6 +63,7 @@ export function ApprovalClient({ token, initial, needsPassword }: { token: strin
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-8 px-4 pb-32 pt-10 sm:px-6">
+      {preview && <Alert tone="info">Preview: this is the page your client opens from the link or WhatsApp. They don\u2019t need an account.</Alert>}
       <header className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
           {data.logoUrl ? <Image src={data.logoUrl} alt="" width={40} height={40} unoptimized className="rounded-md" /> : null}

@@ -18,8 +18,7 @@ export function deliveryDeps(): DeliveryDeps {
     imageUrl: async (mediaId) => {
       const [m] = await db().select({ key: mediaAssets.r2Key, mime: mediaAssets.mime, scan: mediaAssets.scanStatus }).from(mediaAssets).where(and(eq(mediaAssets.id, mediaId), eq(mediaAssets.scanStatus, 'clean')));
       if (!m || !m.mime.startsWith('image/')) return null;
-      // WhatsApp fetches the header image when the message is sent; 1 hour is plenty.
-      return objectStore().presignGet(m.key, 3600).catch(() => null);
+      return objectStore().presignGet(m.key, 900).catch(() => null); // spec B9: signed URLs <= 15 min
     },
   };
 }

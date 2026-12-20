@@ -4,6 +4,7 @@ import { mediaAssets } from '@sendiz/db/schema';
 import { and, eq, sql } from '@sendiz/db/orm';
 import { PgBoss } from 'pg-boss';
 import { depsFromEnv } from './env';
+import { monthlyReports, pullMetrics } from './analytics';
 import { createWorker } from './loop';
 import { makeEnqueuers, startQueues } from './queues';
 import { alertExpiring, dispatchDue, enqueuePendingScans, preflightUpcoming, refreshTokens, sweep } from './scheduler';
@@ -52,6 +53,9 @@ const timers = [
   every('ai-cache-prune', 60 * 60_000, () => aiCachePrune(deps.db)),
   // Billing dunning: day-3 and day-7 reminders for past-due subscriptions (day 0 is sent by the webhook).
   every('dunning', 60 * 60_000, () => runDunning(deps.db, { appUrl: deps.appUrl, mailer: deps.mailer })),
+  // Analytics: metrics every 6 h for 30 days (checked every 30 min); monthly reports on the 1st.
+  every('metrics-pull', 30 * 60_000, () => pullMetrics(deps)),
+  every('monthly-reports', 60 * 60_000, () => monthlyReports(deps)),
   // Approvals: auto-approve after the workspace window, one reminder at 24 h, expire old links.
   every('approval-timers', 60_000, () =>
     runApprovalTimers(deps.db, deps.now(), {
@@ -62,7 +66,7 @@ const timers = [
         waCostMicros: Number(process.env.WHATSAPP_UTILITY_RATE_MICROS ?? 0) || 0,
         imageUrl: async (mediaId) => {
           const [m] = await deps.db.select({ key: mediaAssets.r2Key, mime: mediaAssets.mime }).from(mediaAssets).where(and(eq(mediaAssets.id, mediaId), eq(mediaAssets.scanStatus, 'clean')));
-          return m && m.mime.startsWith('image/') ? deps.store.presignGet(m.key, 3600).catch(() => null) : null;
+          return m && m.mime.startsWith('image/') ? deps.store.presignGet(m.key, 900).catch(() => null) : null;
         },
       }),
     }),

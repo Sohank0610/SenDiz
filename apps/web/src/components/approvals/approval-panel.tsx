@@ -16,7 +16,7 @@ const STATUS: Record<string, { label: string; tone: 'default' | 'success' | 'war
 };
 const when = (iso: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 
-export function ApprovalPanel({ workspaceId, data, role }: { workspaceId: string; data: ApprovalPanelData; role: 'manager' | 'editor' | 'viewer' }) {
+export function ApprovalPanel({ workspaceId, data, role, previewHref }: { workspaceId: string; data: ApprovalPanelData; role: 'manager' | 'editor' | 'viewer'; previewHref: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [channel, setChannel] = useState<'link' | 'email' | 'whatsapp'>('link');
@@ -52,7 +52,10 @@ export function ApprovalPanel({ workspaceId, data, role }: { workspaceId: string
             {data.approvalDueAt ? ` Approves automatically on ${when(data.approvalDueAt)} if the client doesn't reply.` : ''}
           </CardDescription>
         </div>
-        <Badge tone={data.approved ? 'success' : s.tone}>{data.approved && data.status !== 'scheduled' ? 'Approved' : s.label}</Badge>
+        <div className="flex items-center gap-3">
+          <a className="text-xs font-semibold uppercase tracking-[0.14em] text-primary hover:underline" href={previewHref}>Preview as client</a>
+          <Badge tone={data.approved ? 'success' : s.tone}>{data.approved && data.status !== 'scheduled' ? 'Approved' : s.label}</Badge>
+        </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {role === 'editor' && ['draft', 'changes_requested'].includes(data.status) && (

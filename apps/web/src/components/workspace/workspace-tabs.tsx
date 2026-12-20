@@ -1,6 +1,6 @@
 'use client';
 import { cn } from '@sendiz/ui';
-import { CalendarDays, Images, ListChecks, PenSquare, Settings } from 'lucide-react';
+import { BarChart3, CalendarDays, Images, ListChecks, PenSquare, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -14,6 +14,7 @@ export function WorkspaceTabs({ slug, canManage }: { slug: string; canManage: bo
     { href: `${base}/compose`, label: 'Compose', icon: PenSquare },
     { href: `${base}/queue`, label: 'Queue', icon: ListChecks },
     { href: `${base}/library`, label: 'Library', icon: Images },
+    { href: `${base}/analytics`, label: 'Analytics', icon: BarChart3 },
     ...(canManage ? [{ href: `${base}/settings`, label: 'Settings', icon: Settings }] : []),
   ];
   // Keyboard shortcut (B10): N = new post.

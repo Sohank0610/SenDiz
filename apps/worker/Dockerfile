@@ -24,6 +24,9 @@ ENV NODE_ENV=production WORKER_HEALTH_PORT=8081
 RUN apk add --no-cache ffmpeg && addgroup -S app -g 1001 && adduser -S app -u 1001 -G app \
   && npm install --omit=dev --no-audit --no-fund sharp@0.35.6
 COPY --from=build --chown=app:app /repo/apps/worker/dist/index.mjs ./index.mjs
+# Noto fonts for Indic report PDFs (packages/billing/src/fonts.ts reads SENDIZ_FONTS_DIR).
+COPY --from=build --chown=app:app /repo/packages/billing/fonts ./fonts
+ENV SENDIZ_FONTS_DIR=/app/fonts/
 USER app
 EXPOSE 8081
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

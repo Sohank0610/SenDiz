@@ -13,6 +13,8 @@ const config: NextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@sendiz/ui', '@sendiz/db', '@sendiz/billing', '@sendiz/adapters', '@sendiz/ai'],
   serverExternalPackages: ['postgres'],
+  // Noto fonts for invoice/report PDFs (packages/billing/src/fonts.ts).
+  outputFileTracingIncludes: { '/**': ['../../packages/billing/fonts/**'] },
   // Security headers (incl. nonce CSP) are set per request in src/middleware.ts.
   experimental: { serverActions: { bodySizeLimit: '1mb' } },
 };

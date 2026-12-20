@@ -106,7 +106,9 @@
 - Step 3 alerts done: `packages/db/src/alerts.ts` (Free in-app+email; Starter+ Telegram; Pro/Agency WhatsApp, metered), preferences page `/app/settings/notifications`, Telegram linking + webhook `/api/webhooks/telegram`.
 - Step 4 portal done: `packages/db/src/portal.ts`, `/portal/{slug}` (token -> signed 12 h cookie, re-validated per request), report download, `PORTAL_HOST` subdomain rewrite and verified Agency custom domains in middleware, portal panel in workspace settings.
 - Incident (fixed): a failed Python edit truncated `apps/web/src/middleware.ts` (file was never committed). Rebuilt byte-for-byte from the session transcript; its 8 tests pass. All later edits use UTF-8 and write through a temp file.
-- Remaining: steps 5-9 (analytics + PDF reports, onboarding step 6, marketing site, admin panel, Wave B adapters).
+- Step 5 analytics done: `packages/db/src/analytics.ts` (6-hourly pulls for 30 days, dashboard, best time via SQL with >= 20 posts), `reports.ts` (monthly on the 1st in the workspace zone, idempotent, white-label on Agency), `packages/billing/src/fonts.ts` + `report.ts` (embedded Noto: Latin, Devanagari, Bengali, Gujarati, Tamil, Telugu, Kannada; shaping verified visually for Hindi and Tamil). Invoices use the same fonts now. Analytics page per workspace. Worker jobs `metrics-pull`, `monthly-reports`. Fonts ship in the worker image (`SENDIZ_FONTS_DIR`) and in the web build (`outputFileTracingIncludes`).
+- Step 6 onboarding done: step 6 schedules the first post and opens a read-only client preview (`/app/w/{slug}/compose/{id}/preview`, approval page + WhatsApp mock); nothing is sent.
+- Remaining: steps 7-9 (marketing site, admin panel, Wave B adapters).
 
 ## Next phase notes (Phase 5)
 - **Ask first (A4 open items):** is `sendiz.app` registered; the WhatsApp Cloud API setup (direct with Meta or a BSP) and utility-template rates; which Wave B platforms have passed review.
