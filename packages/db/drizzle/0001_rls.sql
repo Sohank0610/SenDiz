@@ -18,13 +18,22 @@ BEGIN
     CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS;
   END IF;
 END $$;
-CREATE SCHEMA IF NOT EXISTS auth;
-CREATE TABLE IF NOT EXISTS auth.users (
-  id uuid PRIMARY KEY,
-  email text,
-  raw_user_meta_data jsonb DEFAULT '{}'::jsonb,
-  created_at timestamptz DEFAULT now()
-);
+-- Only plain Postgres / PGlite needs these. On Supabase they exist and the auth schema is not
+-- ours to write to, so every step checks first (CREATE ... IF NOT EXISTS still needs rights).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth') THEN
+    CREATE SCHEMA auth;
+  END IF;
+  IF to_regclass('auth.users') IS NULL THEN
+    CREATE TABLE auth.users (
+      id uuid PRIMARY KEY,
+      email text,
+      raw_user_meta_data jsonb DEFAULT '{}'::jsonb,
+      created_at timestamptz DEFAULT now()
+    );
+  END IF;
+END $$;
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -41,7 +50,13 @@ BEGIN
     $f$;
   END IF;
 END $$;
-GRANT USAGE ON SCHEMA auth TO authenticated, anon, service_role;
+-- On Supabase the auth schema belongs to supabase_auth_admin and these grants already exist.
+DO $$
+BEGIN
+  GRANT USAGE ON SCHEMA auth TO authenticated, anon, service_role;
+EXCEPTION WHEN insufficient_privilege THEN
+  NULL;
+END $$;
 --> statement-breakpoint
 
 -- ---------- 2. FKs to auth.users ---------------------------------------
