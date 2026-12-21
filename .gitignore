@@ -12,3 +12,6 @@ coverage/
 !.env.example
 .DS_Store
 next-env.d.ts
+
+# Local Claude Code tooling (skills, settings) stays on this machine
+.claude/
