@@ -21,6 +21,7 @@ export function getDb(url = process.env.DATABASE_URL): DB {
   if (!url) throw new Error('DATABASE_URL is not set');
   const client = postgres(url, { max: 10, prepare: false, idle_timeout: 20 });
   cached = drizzle(client, { schema }) as unknown as DB;
+  allowDateParams(client);
   return cached;
 }
 
@@ -36,4 +37,18 @@ export async function withUser<T>(db: DB, userId: string, fn: (tx: Tx) => Promis
     await tx.execute(sql.raw('set local role authenticated'));
     return fn(tx);
   });
+}
+
+/**
+ * Drizzle replaces postgres-js's date/time serializers with pass-through ones (its own column
+ * types send strings). A raw `sql\`... <= ${new Date()}\`` parameter is then handed to the wire
+ * as a Date object and postgres-js throws. Serialise Dates to ISO strings for those types.
+ * (PGlite, used by the tests, accepts Date objects, which is why only production hit this.)
+ */
+export function allowDateParams(client: { options: { serializers: Record<number, (v: unknown) => unknown> } }): void {
+  // timestamptz, timestamp, date, time, timetz
+  for (const oid of [1184, 1114, 1082, 1083, 1266]) {
+    const prev = client.options.serializers[oid];
+    client.options.serializers[oid] = (v: unknown) => (v instanceof Date ? v.toISOString() : prev ? prev(v) : v);
+  }
 }

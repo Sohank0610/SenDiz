@@ -15,7 +15,8 @@
     "test": "vitest run",
     "db:generate": "pnpm --filter @sendiz/db generate",
     "db:migrate": "pnpm --filter @sendiz/db migrate",
-    "db:seed": "pnpm --filter @sendiz/db db:seed"
+    "db:seed": "pnpm --filter @sendiz/db db:seed",
+    "worker:local": "pnpm --filter @sendiz/worker build && node --env-file=.env apps/worker/dist/index.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

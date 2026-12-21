@@ -35,7 +35,7 @@ function every(name: string, ms: number, fn: () => Promise<unknown>) {
     try {
       await fn();
     } catch (e) {
-      console.error(JSON.stringify({ level: 'error', svc: 'worker', msg: `${name} failed`, error: (e as Error).message }));
+      console.error(JSON.stringify({ level: 'error', svc: 'worker', msg: `${name} failed`, error: (e as Error).message.split('\n')[0].slice(0, 200), cause: String((e as { cause?: Error }).cause?.message ?? '').slice(0, 300) }));
       await captureError(e, { service: 'worker', tags: { job: name } });
     } finally {
       running = false;
