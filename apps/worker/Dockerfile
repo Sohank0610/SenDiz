@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM node:22-alpine AS base
+FROM node:26-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.34.10 --activate
 WORKDIR /repo
 
@@ -17,7 +17,7 @@ COPY packages/adapters packages/adapters
 COPY packages/billing packages/billing
 RUN pnpm --filter @sendiz/worker build
 
-FROM node:22-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production WORKER_HEALTH_PORT=8081
 # ffmpeg strips video metadata (GPS); sharp is a native module installed for musl.
