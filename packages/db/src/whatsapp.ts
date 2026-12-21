@@ -16,6 +16,7 @@ import { addComment, decideApproval, hashApprovalToken } from './approvals';
 import type { DB } from './client';
 import { DomainError } from './errors';
 import { chargeWa } from './metering';
+import { recordConsent } from './privacy';
 import { approvalItems, approvalRequests, posts, postTargets, reviewers, userContacts, waMessages, workspaces } from './schema';
 
 export const WA_PREVIEW_CHARS = 300;
@@ -167,6 +168,8 @@ export interface WaDeps {
   imageUrl: (mediaId: string) => Promise<string | null>;
   appUrl: string;
   template?: string;
+  /** Template with an image header, used when the first post has an image. */
+  imageTemplate?: string;
   language?: string;
   costMicros?: number;
   now?: () => Date;
@@ -194,7 +197,11 @@ export async function sendWhatsAppApproval(db: DB, requestId: string, token: str
   await chargeWa(db, { orgId: req.orgId, workspaceId: req.workspaceId, costMicros: deps.costMicros ?? 0, refId: req.id }, now);
   const id = await deps.wa.sendTemplate({
     to: rv.whatsappE164,
-    template: deps.template ?? process.env.WHATSAPP_TEMPLATE_APPROVAL ?? 'sendiz_approval_request',
+    // Meta rejects a send whose components differ from the approved template, so posts with an
+    // image use a second template that has an image header; text-only posts use the plain one.
+    template: headerImageUrl
+      ? (deps.imageTemplate ?? process.env.WHATSAPP_TEMPLATE_APPROVAL_IMAGE ?? 'sendiz_approval_request_image')
+      : (deps.template ?? process.env.WHATSAPP_TEMPLATE_APPROVAL ?? 'sendiz_approval_request'),
     language: deps.language ?? process.env.WHATSAPP_TEMPLATE_LANGUAGE ?? 'en',
     headerImageUrl,
     // Template body: "{{1}} wants your approval for a post: {{2}} Review everything here: {{3}}"
@@ -240,12 +247,14 @@ export async function handleInbound(db: DB, m: InboundMessage, wa: WhatsAppClien
   if (m.kind === 'text' && STOP_WORDS.test(m.body)) {
     await db.update(reviewers).set({ whatsappOptOutAt: now }).where(eq(reviewers.whatsappE164, m.from));
     await db.update(userContacts).set({ whatsappOptOutAt: now, updatedAt: now }).where(eq(userContacts.whatsappE164, m.from));
+    for (const r of rvs) await recordConsent(db, { subjectType: 'reviewer', subjectId: r.id, orgId: r.orgId, purpose: 'whatsapp_approvals', granted: false, source: 'whatsapp_stop' });
     await reply('You will not get more WhatsApp messages from SenDiz. Reply START to turn them back on.');
     return { action: 'opted_out' };
   }
   if (m.kind === 'text' && START_WORDS.test(m.body)) {
     await db.update(reviewers).set({ whatsappOptOutAt: null, whatsappConsentAt: now }).where(eq(reviewers.whatsappE164, m.from));
     await db.update(userContacts).set({ whatsappOptOutAt: null, whatsappConsentAt: now, updatedAt: now }).where(eq(userContacts.whatsappE164, m.from));
+    for (const r of rvs) await recordConsent(db, { subjectType: 'reviewer', subjectId: r.id, orgId: r.orgId, purpose: 'whatsapp_approvals', granted: true, source: 'whatsapp_start' });
     await reply('WhatsApp messages from SenDiz are back on.');
     return { action: 'opted_in' };
   }

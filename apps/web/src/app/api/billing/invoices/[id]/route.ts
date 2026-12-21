@@ -17,7 +17,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
   if (!UUID.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const [inv] = await db().select().from(invoices).where(eq(invoices.id, id));
-  if (!inv) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  // Invoices of a deleted organization are kept for tax law but no tenant can open them.
+  if (!inv?.orgId) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   try {
     await requireRole(db(), { userId: user.id, orgId: inv.orgId, minOrgRole: 'admin' });
   } catch (e) {

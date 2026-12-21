@@ -49,6 +49,12 @@ async function longLivedUserToken(code: string, redirectUri: string, ctx: Adapte
 
 interface PageRow { id: string; name: string; access_token: string; picture?: { data?: { url?: string } }; instagram_business_account?: { id: string; username?: string; profile_picture_url?: string } }
 
+/** App-scoped id of the person who connected: Meta's data-deletion callback identifies people by it. */
+async function metaUserId(userToken: string, ctx: AdapterContext): Promise<string> {
+  const { data } = await request<{ id: string }>(ctx.fetch, 'Facebook', `${GRAPH}/me?fields=id`, { headers: bearer(userToken) });
+  return data.id;
+}
+
 async function pages(userToken: string, ctx: AdapterContext, withIg: boolean): Promise<PageRow[]> {
   const fields = `id,name,access_token,picture${withIg ? ',instagram_business_account{id,username,profile_picture_url}' : ''}`;
   const { data } = await request<{ data: PageRow[] }>(ctx.fetch, 'Facebook', `${GRAPH}/me/accounts?fields=${encodeURIComponent(fields)}&limit=100`, { headers: bearer(userToken) });
@@ -60,7 +66,8 @@ export async function facebookExchangeCode(p: { code: string; redirectUri: strin
   const user = await longLivedUserToken(p.code, p.redirectUri, ctx);
   const list = await pages(user, ctx, false);
   if (!list.length) throw new AdapterError('permanent', 'NO_PAGES', 'No Facebook Pages were shared with SenDiz. Pick at least one Page when connecting.');
-  return list.map((pg) => ({ externalId: pg.id, displayName: pg.name, avatarUrl: pg.picture?.data?.url ?? null, credentials: { accessToken: pg.access_token }, expiresAt: null, scopes: FACEBOOK_SCOPES, meta: { pageId: pg.id } }));
+  const who = await metaUserId(user, ctx);
+  return list.map((pg) => ({ externalId: pg.id, displayName: pg.name, avatarUrl: pg.picture?.data?.url ?? null, credentials: { accessToken: pg.access_token }, expiresAt: null, scopes: FACEBOOK_SCOPES, meta: { pageId: pg.id, metaUserId: who } }));
 }
 
 /** One channel per Instagram professional account linked to a Page. */
@@ -68,6 +75,7 @@ export async function instagramExchangeCode(p: { code: string; redirectUri: stri
   const user = await longLivedUserToken(p.code, p.redirectUri, ctx);
   const list = (await pages(user, ctx, true)).filter((pg) => pg.instagram_business_account);
   if (!list.length) throw new AdapterError('permanent', 'NO_INSTAGRAM', 'No Instagram professional account is linked to the Pages you shared. Link Instagram to a Facebook Page first.');
+  const who = await metaUserId(user, ctx);
   return list.map((pg) => ({
     externalId: pg.instagram_business_account!.id,
     displayName: pg.instagram_business_account!.username ? `@${pg.instagram_business_account!.username}` : pg.name,
@@ -75,7 +83,7 @@ export async function instagramExchangeCode(p: { code: string; redirectUri: stri
     credentials: { accessToken: pg.access_token },
     expiresAt: null,
     scopes: INSTAGRAM_SCOPES,
-    meta: { igUserId: pg.instagram_business_account!.id, pageId: pg.id },
+    meta: { igUserId: pg.instagram_business_account!.id, pageId: pg.id, metaUserId: who },
   }));
 }
 

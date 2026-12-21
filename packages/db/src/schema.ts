@@ -109,6 +109,10 @@ export const organizations = pgTable('organizations', {
   billingAddress: text('billing_address'),
   plan: planEnum('plan').notNull().default('free'),
   trialEndsAt: ts('trial_ends_at'),
+  /** Phase 6: owner asked to delete; purged at deletion_due_at (30 days) unless cancelled. */
+  deletionRequestedAt: ts('deletion_requested_at'),
+  deletionDueAt: ts('deletion_due_at'),
+  deletionRequestedBy: uuid('deletion_requested_by'),
   createdAt: createdAt(),
 });
 
@@ -119,6 +123,8 @@ export const profiles = pgTable('profiles', {
   fullName: text('full_name'),
   avatarUrl: text('avatar_url'),
   userType: text('user_type'),
+  deletionRequestedAt: ts('deletion_requested_at'),
+  deletionDueAt: ts('deletion_due_at'),
   createdAt: createdAt(),
 });
 
@@ -540,9 +546,12 @@ export const creditBalances = pgTable(
   (t) => [primaryKey({ columns: [t.orgId, t.periodStart] })],
 );
 
+/** Kept after the org is deleted (tax law), so the org link becomes NULL instead of cascading. */
+const retainedOrgId = () => uuid('org_id').references(() => organizations.id, { onDelete: 'set null' });
+
 export const invoices = pgTable('invoices', {
   id: id(),
-  orgId: orgId(),
+  orgId: retainedOrgId(),
   provider: billingProviderEnum('provider').notNull(),
   number: text('number').notNull().unique(),
   providerPaymentId: text('provider_payment_id'),
@@ -570,7 +579,7 @@ export const creditNotes = pgTable('credit_notes', {
   invoiceId: uuid('invoice_id')
     .notNull()
     .references(() => invoices.id, { onDelete: 'restrict' }),
-  orgId: orgId(),
+  orgId: retainedOrgId(),
   number: text('number').notNull().unique(),
   amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
   reason: text('reason').notNull(),
@@ -789,4 +798,54 @@ export const lifecycleEmails = pgTable(
     sentAt: ts('sent_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.kind] })],
+);
+
+// ---------------------------------------------------------------- Phase 6: privacy
+/** Append-only consent log (DPDP/GDPR). subject_id is nulled on erasure; subject_hash stays as proof. */
+export const consentEvents = pgTable(
+  'consent_events',
+  {
+    id: id(),
+    subjectType: text('subject_type').$type<'user' | 'reviewer'>().notNull(),
+    subjectId: uuid('subject_id'),
+    subjectHash: text('subject_hash').notNull(),
+    orgId: uuid('org_id'),
+    purpose: text('purpose').notNull(),
+    version: text('version').notNull(),
+    granted: boolean('granted').notNull(),
+    source: text('source').notNull(),
+    ipHash: text('ip_hash'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('consent_events_subject_idx').on(t.subjectId, t.createdAt)],
+);
+
+/** Meta data-deletion callbacks; service role only. */
+export const metaDeletionRequests = pgTable('meta_deletion_requests', {
+  id: id(),
+  confirmationCode: text('confirmation_code').notNull().unique(),
+  app: text('app').$type<'meta' | 'threads'>().notNull(),
+  metaUserHash: text('meta_user_hash').notNull(),
+  status: text('status').$type<'received' | 'completed'>().notNull().default('received'),
+  channelsRemoved: integer('channels_removed').notNull().default(0),
+  createdAt: createdAt(),
+  completedAt: ts('completed_at'),
+});
+
+/** Security alerts raised by the worker (spec B9); one row per kind + key + time window. */
+export const securityAlerts = pgTable(
+  'security_alerts',
+  {
+    id: id(),
+    kind: text('kind').notNull(),
+    severity: text('severity').$type<'info' | 'warning' | 'critical'>().notNull(),
+    dedupeKey: text('dedupe_key').notNull().unique(),
+    summary: text('summary').notNull(),
+    details: jsonb('details').notNull().default(sql`'{}'::jsonb`),
+    orgId: uuid('org_id'),
+    createdAt: createdAt(),
+    acknowledgedAt: ts('acknowledged_at'),
+    acknowledgedBy: uuid('acknowledged_by'),
+  },
+  (t) => [index('security_alerts_created_idx').on(t.createdAt)],
 );

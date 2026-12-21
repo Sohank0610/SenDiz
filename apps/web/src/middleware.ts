@@ -15,7 +15,7 @@ function applySecurityHeaders(res: NextResponse, csp: string) {
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const nonce = generateNonce();
-  const csp = buildCsp({ nonce, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, isDev });
+  const csp = buildCsp({ nonce, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, isDev, r2AccountId: process.env.R2_ACCOUNT_ID });
 
   // ---- API: CORS allowlist + per-IP rate limit -------------------------------------------
   if (pathname.startsWith('/api/')) {
@@ -66,7 +66,7 @@ export async function middleware(req: NextRequest) {
   // other path on a foreign host is refused, so a client domain only ever serves the portal.
   const host = (req.headers.get('host') ?? '').toLowerCase().split(':')[0] ?? '';
   const appHost = (() => { try { return new URL(process.env.APP_URL ?? 'http://localhost').hostname; } catch { return 'localhost'; } })();
-  const portalHost = process.env.PORTAL_HOST?.toLowerCase();
+  const portalHost = (process.env.PORTAL_HOST || process.env.PORTAL_BASE_DOMAIN)?.toLowerCase();
   if (portalHost && host === portalHost && !pathname.startsWith('/portal') && !pathname.startsWith('/_next')) {
     const u = req.nextUrl.clone();
     u.pathname = `/portal${pathname === '/' ? '' : pathname}`;

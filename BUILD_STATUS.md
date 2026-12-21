@@ -6,7 +6,7 @@
 | 3 AI + quotas | done (live AI not yet run, see below) | 2026-12-20 | 7/7 pass in automated tests (scripted model) | 128 tests pass (2 live-AI tests skipped); typecheck, lint, web build and worker bundle pass; `pnpm audit` passes with the same 1 documented exception. Live Anthropic calls not run (no key here; billed) |
 | 4 Billing | done (live provider flows not yet run, see below) | 2026-12-20 | 4/5 pass in automated tests · 1 blocked: Razorpay/Paddle test-mode flows need sandbox accounts | 154 tests pass (2 live-AI skipped); typecheck, lint, web build and worker bundle pass; `pnpm audit` same 1 exception |
 | 5 Growth | done (live WhatsApp/Telegram/Wave B not yet run, see below) | 2026-12-21 | 9/9 pass (Lighthouse measured locally on a production build) | 211 tests pass (2 live-AI skipped); typecheck, lint, web build and worker bundle pass; `pnpm audit` same 1 exception. Wave B platforms built behind flags (off) |
-| 6 Ship | not started | | | |
+| 6 Ship | done (live services and GitHub CI not yet run, see below) | 2026-12-21 | Part D: all automated tests pass; Trivy fs + ZAP baseline clean locally; image scans and gitleaks/Semgrep/CodeQL configured for CI | 233 tests pass (2 live-AI skipped); typecheck, lint, web build, worker bundle pass; `pnpm audit` same 1 exception |
 
 ## Phase 1 exit checks (2026-12-20)
 | Check | Result | Evidence |
@@ -95,7 +95,7 @@
   - the logo (S mark + SenDiz wordmark);
   - the tagline **"Plan it. Schedule it. SenDiz it."**
   - Accent colours: the user chose **the spec's colours exactly**: cyan #00F2FF, neon purple #BC13FE, emerald #39FF14. The logo keeps its own colours.
-- **Domain (2026-12-20):** `sendiz.app` is **not registered yet**. Use `sendiz.vercel.app` with the portal at `/portal/{slug}`. Everything is driven by `APP_URL`, `PORTAL_BASE_URL`, `PORTAL_HOST` (portal subdomain routing turns on when `PORTAL_HOST` is set). Custom-domain CNAMEs are built but need a real domain.
+- **Domain (2026-12-20):** `sendiz.app` is **not registered yet**. Use `sendiz.vercel.app` with the portal at `/portal/{slug}`. Everything is driven by `APP_URL` and `PORTAL_HOST` (alias `PORTAL_BASE_DOMAIN`) (portal subdomain routing turns on when `PORTAL_HOST` is set). Custom-domain CNAMEs are built but need a real domain.
 - **WhatsApp (2026-12-20):** **direct with Meta** (WhatsApp Cloud API, the user's own WABA and number). The utility-template rate is an env value (`WHATSAPP_UTILITY_RATE_MICROS`) used only for cost tracking; the user hasn't given a rate yet.
 - **Wave B approvals (2026-12-20):** the answer ticked "None yet" together with every platform group, which contradicts itself. Safe reading: **all 8 Wave B adapters are built behind per-platform flags that start off**. The user switches each one on in the admin panel (or with `ENABLED_WAVE_B`) once its app review is confirmed.
 
@@ -128,10 +128,57 @@
 
 **Not exercised live (need accounts or keys):** Meta WhatsApp Cloud API (templates `sendiz_approval_request`, `sendiz_alert` must be created and approved in WhatsApp Manager), Telegram bot webhook, all Wave B platforms (app reviews), Resend, R2.
 
-## Next phase notes (Phase 6)
-- Meta data-deletion endpoint, DPDP/GDPR (consent log, grievance page, export, 30-day purge incl. AI cache and tokens), seed script, status page + Sentry, ZAP + Trivy, README and `.env.example` completeness, full Part D test list.
+## Phase 6 build log (2026-12-21)
+- Step 1 Meta data deletion: `POST /api/meta/data-deletion` verifies `signed_request` (HMAC-SHA256 with `META_APP_SECRET` or `THREADS_APP_SECRET`), deletes that person's channels and vault tokens, returns `{url, confirmation_code}`; status page `/data-deletion?code=`. Facebook/Instagram connect now stores the connecting person's app-scoped id (`meta.metaUserId`).
+- Step 2 DPDP/GDPR (`packages/db/src/privacy.ts`, migration `0014_phase6_privacy.sql`):
+  - append-only consent log (signup, Google/Apple signup, product emails, reviewer WhatsApp consent incl. STOP/START);
+  - JSON export of an organization (owner/admin + MFA) and of a person's own data, without tokens, hashes or storage keys;
+  - 30-day deletion for organizations and accounts, with cancel; publishing pauses and approval links expire at once;
+  - hourly purge removes R2 media and report files, vault tokens and every org row (AI cache included); invoices and credit notes are kept, detached, as tax law requires;
+  - tenants can no longer `DELETE` an organization directly;
+  - pages: privacy, terms, DPA, sub-processors, grievance officer, data deletion; Settings → Privacy.
+- Step 3 seed: `pnpm db:seed` creates the demo agency (Pune café in Marathi + English, Hinglish skincare brand, London SaaS), 30 posts across every post status, 2 reviewers, approvals, comments and 2027 festival posts. Idempotent; refuses `NODE_ENV=production` without `SEED_ALLOW_PRODUCTION=1`.
+- Step 4 monitoring: Sentry envelope client (web `instrumentation.ts`, server actions, worker jobs); the 8 B9 security alerts every 5 minutes (stored, emailed to platform admins, sent to Sentry); `/admin/security` dashboard; Better Stack monitor setup script and footer status link; audit logs pruned after 1 year.
+- Step 5 `SECURITY.md` (policy, controls, incident runbook: CERT-In 6 h, DPDP Board, GDPR 72 h, key rotation, restore drill), `/security` responsible-disclosure page, `/.well-known/security.txt` (RFC 9116).
+- Step 6 `.env.example`: every Part D variable plus every variable the code reads. `PORTAL_BASE_DOMAIN` is now an alias of `PORTAL_HOST`.
+- Step 7 README: setup, test modes, per-platform apps and scopes, WhatsApp templates, billing webhooks, deploy, backups, go-live checklist, known gaps.
+- Step 8 hardening:
+  - WhatsApp approvals now use a second template with an image header for posts with images (Meta rejects mismatched components);
+  - AI: prompt-injection attempts logged; replies leaking a system prompt or a secret are withheld;
+  - XSS test; stricter CSP test; `nosniff` on static files; R2 CSP host narrowed to the account;
+  - daily encrypted off-site backup workflow (`.github/workflows/backup.yml`);
+  - CI gains Trivy (fs + both images) and a ZAP baseline job.
+
+## Phase 6 exit checks (2026-12-21): Part D
+| Check | Result | Evidence |
+|---|---|---|
+| Every Part D environment variable in `.env.example` | Pass | Checked against Part D and every `process.env` read in the code |
+| RLS isolation (org A vs B, members, portal A vs B) | Pass | `rls.test.ts`, `portal.test.ts` |
+| Webhook signature + idempotency (Razorpay, Paddle, WhatsApp) | Pass | `billing.test.ts`, `whatsapp.test.ts` |
+| GST split, LUT, yearly, gapless FY numbering across 31 Mar / 1 Apr | Pass | `gst.test.ts`, `billing.test.ts` |
+| Publishing idempotency, retry/backoff, sweeper, token refresh + expiring alert | Pass | `apps/worker/test/publishing.test.ts` |
+| AI limits, dropped links, Devanagari, injection ignored | Pass | `packages/ai/test/ai.test.ts` (scripted model; live run needs a key) |
+| Metering AI / X (link = 14) / WhatsApp | Pass | `metering.test.ts`, `alerts.test.ts` |
+| Approval tokens, WhatsApp button, auto-approve | Pass | `approvals.test.ts`, `whatsapp.test.ts` |
+| DST scheduling; Devanagari and Tamil PDFs | Pass | `dst.test.ts`, `report.test.ts` |
+| Security: brute force → 429 | Pass | `apps/web/test/brute-force.test.ts` |
+| Security: IDOR → 404/403 | Pass | `rls.test.ts`, route handlers return 404 |
+| Security: privilege escalation denied | Pass | `rls.test.ts` (member vs owner/admin/billing) |
+| Security: tampered price/plan ignored | Pass | `billing.test.ts` |
+| Security: SSRF (`169.254.169.254`, localhost, private IPs) | Pass | `ssrf.test.ts`, `csv-import.test.ts` |
+| Security: malicious upload (EICAR, magic bytes, size) | Pass | `apps/worker/test/media.test.ts` |
+| Security: XSS escaped | Pass | `apps/web/test/xss.test.tsx` (new) |
+| Security: prompt injection doesn't change behaviour | Pass | `ai.test.ts` + injection logging/leak filter tests |
+| Security: CSP and headers present | Pass | `middleware.test.ts` |
+| Trivy | Pass (filesystem, local) | Trivy 0.77.0: 0 high/critical vulnerabilities, 0 secrets, 0 Dockerfile misconfigurations. Image scans run in CI (no Docker here) |
+| ZAP baseline | Pass (local) | ZAP 2.17.1 automation (spider 116 URLs + passive) on the production build: no high or low findings after fixes; CSP rule 10055 ignored with a written reason in `.zap/rules.tsv` and guarded by a unit test; informational notes only |
+| gitleaks, Semgrep, pnpm audit in CI | Configured; pnpm audit passes locally (1 documented exception) | CI hasn't run on GitHub yet (not pushed) |
+| Lighthouse ≥ 90; no TypeScript errors; README complete | Pass | Phase 5 Lighthouse (local); typecheck clean; README done |
+
+## Go-live notes (after Phase 6)
 - Deploy to `sendiz.vercel.app` once production keys exist (decision recorded above). The worker runs on Coolify or another always-on host.
-- Still waiting on the user: CA confirmation (SAC/LUT), real testimonials, WhatsApp template approval, Wave B app reviews.
+- Before launch: push to GitHub so CI runs (gitleaks, Semgrep, CodeQL, image builds, Trivy images, ZAP); add backup secrets and do a restore drill; register the Meta data-deletion URL; create and get approval for the 3 WhatsApp templates; set the grievance officer and security contact; have a lawyer review the legal pages (refund wording, liability cap of fees paid in 12 months or ₹5,000 / US$60 on Free); confirm SECURITY.md response times.
+- Still waiting on the user: CA confirmation (SAC/LUT), real testimonials, Wave B app reviews, whether LinkedIn Pages needs its own LinkedIn app.
 
 ## Phase 3 notes
 - AI: `ANTHROPIC_API_KEY` required; live AI tests via `SENDIZ_LIVE_AI=1`. Credit packs now carry across months until they expire (12 months).

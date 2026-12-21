@@ -4,8 +4,8 @@ import 'server-only';
  * check -> model call -> charge on success (tokens and cost recorded) -> cache.
  * Callers authorize with guard() first; org and workspace ids come from that, never the client.
  */
-import { aiCacheKey, AiError, AnthropicTransport, type AiTask, type BrandVoice, type StepMeta, type Transport } from '@sendiz/ai';
-import { aiCacheGet, aiCacheSet, assertAiAllowance, chargeAi, QuotaError, recordAiCostOnly } from '@sendiz/db';
+import { aiCacheKey, AiError, AnthropicTransport, injectionSignals, outputLeaks, type AiTask, type BrandVoice, type StepMeta, type Transport } from '@sendiz/ai';
+import { aiCacheGet, aiCacheSet, assertAiAllowance, chargeAi, QuotaError, recordAiCostOnly, writeAudit } from '@sendiz/db';
 import { brandVoices } from '@sendiz/db/schema';
 import { eq } from '@sendiz/db/orm';
 import { ActionError } from './action';
@@ -48,6 +48,10 @@ export async function runAi<T>(r: AiRun<T>): Promise<{ result: T; cached: boolea
     throw e;
   }
 
+  // Spec B9: log injection attempts (the prompts already treat user text as data).
+  const signals = injectionSignals(JSON.stringify(r.input));
+  if (signals.length) await writeAudit(db(), { action: 'ai.injection_suspected', orgId: r.orgId, targetType: 'workspace', targetId: r.workspaceId, meta: { task: r.task, signals } });
+
   let out: T & StepMeta;
   try {
     out = await r.exec(aiTransport(), voice);
@@ -73,6 +77,12 @@ export async function runAi<T>(r: AiRun<T>): Promise<{ result: T; cached: boolea
     outputTokens: out.usage.outputTokens,
   });
   const { usage: _u, costMicros: _c, attempts: _a, model: _m, ...result } = out;
+  // Output filter: a reply that repeats our system prompt or contains a secret is never shown.
+  const leaks = outputLeaks(JSON.stringify(result));
+  if (leaks.length) {
+    await writeAudit(db(), { action: 'ai.output_blocked', orgId: r.orgId, targetType: 'workspace', targetId: r.workspaceId, meta: { task: r.task, leaks } });
+    throw new ActionError('The AI reply was withheld by a safety check. Please rephrase and try again.');
+  }
   await aiCacheSet(db(), { key, orgId: r.orgId, workspaceId: r.workspaceId, task: r.task, result });
   return { result: result as T, cached: false, credits: r.credits };
 }

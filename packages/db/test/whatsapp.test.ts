@@ -66,6 +66,7 @@ describe('WhatsApp approvals (Phase 5)', () => {
     const m = wa.templates.at(-1)!;
     expect(m.to).toBe(PHONE);
     expect(m.headerImageUrl).toBeNull(); // this post has no media
+    expect(m.template).toBe('sendiz_approval_request'); // text-only template when there is no image
     expect(m.bodyParams[0]).toBe('Chai Co');
     expect(m.bodyParams[1]).toHaveLength(300);
     expect(m.bodyParams[2]).toBe(`https://sendiz.vercel.app/approve/${token}`);

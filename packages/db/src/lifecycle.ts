@@ -5,7 +5,7 @@
 import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { DB } from './client';
 import { escapeHtml, resendMailer, type Mailer } from './notify';
-import { channels, lifecycleEmails, memberships, organizations, posts, profiles, subscriptions } from './schema';
+import { channels, consentEvents, lifecycleEmails, memberships, organizations, posts, profiles, subscriptions } from './schema';
 
 const DAY = 86_400_000;
 
@@ -39,8 +39,23 @@ async function hasPaidPlan(db: DB, orgId: string): Promise<boolean> {
   return !!s;
 }
 
+/** Tips need the person's consent (DPDP); welcome and trial/billing notices are service emails. */
+const TIPS: LifecycleKind[] = ['connect_channel', 'first_post'];
+
+async function wantsProductEmails(db: DB, userId: string): Promise<boolean> {
+  const [last] = await db
+    .select({ granted: consentEvents.granted })
+    .from(consentEvents)
+    .where(and(eq(consentEvents.subjectType, 'user'), eq(consentEvents.subjectId, userId), eq(consentEvents.purpose, 'product_emails')))
+    .orderBy(sql`${consentEvents.createdAt} desc`)
+    .limit(1);
+  // Accounts created before the consent log existed have no row: they keep the old behaviour.
+  return last ? last.granted : true;
+}
+
 /** Claim then send; a failed send releases the claim so the next run retries. */
 async function send(db: DB, mailer: Mailer, appUrl: string, to: { userId: string; email: string; name: string | null; orgId: string }, kind: LifecycleKind, key: string): Promise<boolean> {
+  if (TIPS.includes(kind) && !(await wantsProductEmails(db, to.userId))) return false;
   const claimed = await db.insert(lifecycleEmails).values({ userId: to.userId, kind: key, orgId: to.orgId }).onConflictDoNothing().returning({ k: lifecycleEmails.kind });
   if (!claimed.length) return false;
   const c = COPY[kind];

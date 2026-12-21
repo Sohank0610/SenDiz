@@ -33,7 +33,8 @@ export function credentialDeps(req: Request): CredentialDeps {
       writeAudit(getDb(), {
         action,
         actorUserId: userId ?? null,
-        meta: { ...meta, deviceSeen: deviceHash(req) },
+        // Country from the edge (Cloudflare or Vercel) feeds the new-country sign-in alert.
+        meta: { ...meta, deviceSeen: deviceHash(req), country: req.headers.get('cf-ipcountry') ?? req.headers.get('x-vercel-ip-country') ?? null },
         ip,
       }),
   };

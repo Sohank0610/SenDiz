@@ -14,7 +14,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "db:generate": "pnpm --filter @sendiz/db generate",
-    "db:migrate": "pnpm --filter @sendiz/db migrate"
+    "db:migrate": "pnpm --filter @sendiz/db migrate",
+    "db:seed": "pnpm --filter @sendiz/db db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

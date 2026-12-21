@@ -1,6 +1,6 @@
 'use server';
 import { randomBytes } from 'node:crypto';
-import { AuthzError, requireRole, withUser, writeAudit } from '@sendiz/db';
+import { requireRole, withUser, writeAudit } from '@sendiz/db';
 import { organizations, profiles } from '@sendiz/db/schema';
 import { validateGstin } from '@sendiz/billing';
 import { eq, sql } from '@sendiz/db/orm';
@@ -95,22 +95,6 @@ export async function updateOrgAction(input: z.input<typeof updateOrgSchema>) {
     );
     await writeAudit(db(), { action: 'org.updated', orgId: v.orgId, actorUserId: access.userId, ip: await requestIp() });
     revalidatePath('/app', 'layout');
-    return undefined;
-  });
-}
-
-export async function deleteOrgAction(input: { orgId: string; confirmName: string }) {
-  return run(async () => {
-    const orgId = z.string().uuid().parse(input.orgId);
-    const access = await guard({ orgId, minOrgRole: 'owner' });
-    const deleted = await withUser(db(), access.userId, async (tx) => {
-      const [org] = await tx.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, orgId));
-      if (!org || org.name !== input.confirmName) throw new ActionError('Type the organization name exactly to confirm.');
-      return tx.delete(organizations).where(eq(organizations.id, orgId)).returning({ id: organizations.id });
-    });
-    if (deleted.length === 0) throw new AuthzError(403, 'Only the owner can delete the organization.');
-    await writeAudit(db(), { action: 'org.updated', orgId, actorUserId: access.userId, meta: { deleted: true }, ip: await requestIp() });
-    (await cookies()).delete(ORG_COOKIE);
     return undefined;
   });
 }

@@ -1,0 +1,2 @@
+# ZAP baseline rule overrides: <rule id> TAB <IGNORE|WARN|FAIL> TAB <reason>. Keep this short and justified.
+10055	IGNORE	CSP: img-src allows https: (avatars come from any Mastodon instance and platform CDNs) and style-src needs 'unsafe-inline' (React style attributes cannot carry a nonce). script-src stays nonce + strict-dynamic with no wildcard, asserted in apps/web/test/middleware.test.ts.

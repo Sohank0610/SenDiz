@@ -1,4 +1,5 @@
-import { handleInbound, metaWhatsApp, notifyDecision, parseWebhook, recordStatuses, verifyWebhookChallenge, verifyWebhookSignature } from '@sendiz/db';
+import { handleInbound, metaWhatsApp, notifyDecision, parseWebhook, recordStatuses, verifyWebhookChallenge, verifyWebhookSignature, writeAudit } from '@sendiz/db';
+import { clientIp } from '@/lib/security/request';
 import { approvalItems, approvalRequests } from '@sendiz/db/schema';
 import { eq } from '@sendiz/db/orm';
 import { appUrl } from '@/lib/approval-service';
@@ -25,7 +26,10 @@ export async function POST(req: Request) {
   if (len > MAX_BODY) return new Response('Too large', { status: 413 });
   const raw = await req.text();
   if (raw.length > MAX_BODY) return new Response('Too large', { status: 413 });
-  if (!verifyWebhookSignature(raw, req.headers.get('x-hub-signature-256'))) return new Response('Bad signature', { status: 401 });
+  if (!verifyWebhookSignature(raw, req.headers.get('x-hub-signature-256'))) {
+    await writeAudit(db(), { action: 'webhook.signature_failed', meta: { provider: 'whatsapp' }, ip: clientIp(req.headers) });
+    return new Response('Bad signature', { status: 401 });
+  }
   let body: unknown;
   try {
     body = JSON.parse(raw);

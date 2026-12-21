@@ -27,7 +27,8 @@ export async function createPortalLinkAction(input: { workspaceId: string; label
     const [ws] = await db().select({ slug: workspaces.slug }).from(workspaces).where(eq(workspaces.id, v.workspaceId));
     await writeAudit(db(), { action: 'portal.access_created', orgId: access.orgId, actorUserId: access.userId, targetType: 'portal_access', targetId: r.id, ip: await requestIp() });
     revalidatePath('/app/w', 'layout');
-    const base = process.env.PORTAL_HOST ? `https://${process.env.PORTAL_HOST}/${ws!.slug}` : `${appUrl()}/portal/${ws!.slug}`;
+    const portalHost = process.env.PORTAL_HOST || process.env.PORTAL_BASE_DOMAIN;
+    const base = portalHost ? `https://${portalHost}/${ws!.slug}` : `${appUrl()}/portal/${ws!.slug}`;
     return { link: `${base}?t=${r.token}`, expiresAt: r.expiresAt.toISOString() };
   });
 }

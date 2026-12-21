@@ -1,6 +1,8 @@
 import 'server-only';
 import {
   AuthzError,
+  captureError,
+  DomainError,
   QuotaError,
   requireRole,
   writeAudit,
@@ -97,6 +99,7 @@ export async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
     return { ok: true, data: await fn() };
   } catch (e) {
     if (e instanceof AuthzError) return { ok: false, error: e.message };
+    if (e instanceof DomainError) return { ok: false, error: e.message };
     if (e instanceof ActionError) return { ok: false, error: e.message, ...(e.quota ? { quota: e.quota } : {}) };
     if (e instanceof QuotaError) return { ok: false, error: e.message, quota: e.kind };
     if (e instanceof ZodError) {
@@ -105,6 +108,10 @@ export async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
     // next/navigation redirect() and notFound() throw control-flow errors: rethrow them.
     if (e && typeof e === 'object' && 'digest' in e) throw e;
     console.error(e);
+    // Postgres "insufficient_privilege" (42501) means RLS or a grant refused the query: alert on it.
+    const code = (e as { code?: string; cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code;
+    if (code === '42501') await writeAudit(db(), { action: 'security.rls_denied', meta: { message: String((e as Error).message).slice(0, 200) } }).catch(() => {});
+    await captureError(e, { service: 'web', tags: { where: 'server_action' } });
     return { ok: false, error: 'Something went wrong. Please try again.' };
   }
 }

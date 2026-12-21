@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { aiCachePrune, approvalReminder, enabledWaveBFromFlags, runLifecycleEmails, getDb, metaWhatsApp, runApprovalTimers, runDunning } from '@sendiz/db';
+import { aiCachePrune, approvalReminder, captureError, pruneAuditLogs, runPrivacyPurge, runSecurityAlerts, enabledWaveBFromFlags, runLifecycleEmails, getDb, metaWhatsApp, runApprovalTimers, runDunning } from '@sendiz/db';
 import { mediaAssets } from '@sendiz/db/schema';
 import { and, eq, sql } from '@sendiz/db/orm';
 import { PgBoss } from 'pg-boss';
@@ -36,6 +36,7 @@ function every(name: string, ms: number, fn: () => Promise<unknown>) {
       await fn();
     } catch (e) {
       console.error(JSON.stringify({ level: 'error', svc: 'worker', msg: `${name} failed`, error: (e as Error).message }));
+      await captureError(e, { service: 'worker', tags: { job: name } });
     } finally {
       running = false;
     }
@@ -57,6 +58,10 @@ const timers = [
   // Analytics: metrics every 6 h for 30 days (checked every 30 min); monthly reports on the 1st.
   every('metrics-pull', 30 * 60_000, () => pullMetrics(deps)),
   every('monthly-reports', 60 * 60_000, () => monthlyReports(deps)),
+  // DPDP/GDPR: organizations and accounts whose 30-day deletion window has ended are purged.
+  every('privacy-purge', 60 * 60_000, () => runPrivacyPurge(deps.db, deps.now(), { deleteObject: (k) => deps.store.delete(k) })),
+  every('security-alerts', 5 * 60_000, () => runSecurityAlerts(deps.db, deps.now(), { mailer: deps.mailer, appUrl: deps.appUrl })),
+  every('audit-retention', 24 * 60 * 60_000, () => pruneAuditLogs(deps.db, deps.now())),
   every('lifecycle-emails', 60 * 60_000, () => runLifecycleEmails(deps.db, deps.now(), { appUrl: deps.appUrl, mailer: deps.mailer })),
   // Approvals: auto-approve after the workspace window, one reminder at 24 h, expire old links.
   // Wave B platforms switched on by an admin flag (after app review) join ENABLED_WAVE_B.

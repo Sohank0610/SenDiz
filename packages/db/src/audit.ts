@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { DB } from './client';
+import { lt } from 'drizzle-orm';
 import { auditLogs } from './schema';
 
 export type AuditAction =
@@ -41,6 +42,21 @@ export type AuditAction =
   | 'admin.impersonation_ended'
   | 'admin.dead_letter_retry'
   | 'admin.webhook_replay'
+  | 'privacy.org_deletion_requested'
+  | 'privacy.org_deletion_cancelled'
+  | 'privacy.org_purged'
+  | 'privacy.account_deletion_requested'
+  | 'privacy.account_deletion_cancelled'
+  | 'privacy.account_purge_blocked'
+  | 'privacy.account_purged'
+  | 'privacy.meta_data_deleted'
+  | 'privacy.export'
+  | 'privacy.consent_changed'
+  | 'webhook.signature_failed'
+  | 'security.rls_denied'
+  | 'admin.alert_acknowledged'
+  | 'ai.injection_suspected'
+  | 'ai.output_blocked'
   | 'authz.denied';
 
 export interface AuditEntry {
@@ -72,4 +88,11 @@ export async function writeAudit(db: DB, e: AuditEntry): Promise<void> {
     meta: e.meta ?? {},
     ipHash: hashIp(e.ip),
   });
+}
+
+/** Spec B9: audit logs are kept 1 year. The table's trigger allows deleting only rows older than that. */
+export async function pruneAuditLogs(db: DB, now = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - 366 * 86_400_000);
+  const r = await db.delete(auditLogs).where(lt(auditLogs.createdAt, cutoff)).returning({ id: auditLogs.id });
+  return r.length;
 }

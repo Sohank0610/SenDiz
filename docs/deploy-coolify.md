@@ -1,6 +1,6 @@
 # Deploying SenDiz on Hetzner + Coolify
 
-Two containers from one repo: **web** (Next.js, `apps/web/Dockerfile`) and **worker** (long-lived Node process, `apps/worker/Dockerfile`). Supabase (Postgres + Auth) is the managed cloud project. Cloudflare sits in front of everything.
+This is option B in the README's deploy section (the README also covers web on Vercel with the worker here). Two containers from one repo: **web** (Next.js, `apps/web/Dockerfile`) and **worker** (long-lived Node process, `apps/worker/Dockerfile`). Supabase (Postgres + Auth) is the managed cloud project. Cloudflare sits in front of everything.
 
 ## 1. Server
 1. Hetzner Cloud CX32 or larger (Ubuntu 24.04), in Falkenstein, Nuremberg or Helsinki. Add your SSH key and turn off password SSH.
@@ -30,7 +30,7 @@ Create both from the Git repository (GitHub App source):
 1. DNS `sendiz.app` and `portal.sendiz.app` → server IP, proxied (orange cloud).
 2. SSL/TLS: **Full (strict)**; Coolify issues the origin certificate via Let's Encrypt.
 3. WAF: managed rules + OWASP Core Rule Set on; a rate-limit rule for `/api/auth/*` as a second layer behind the app's own limits.
-4. Bot Fight Mode on. Keep the **Under Attack** toggle documented in `SECURITY.md` (Phase 6).
+4. Bot Fight Mode on. When to use the **Under Attack** toggle is in the incident runbook in [`SECURITY.md`](../SECURITY.md#step-2-containment).
 5. Turnstile: create a widget for `sendiz.app` and put the keys in `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`.
 6. Origin lock: allow 80 and 443 only from [Cloudflare IP ranges](https://www.cloudflare.com/ips/) in the Hetzner firewall.
 

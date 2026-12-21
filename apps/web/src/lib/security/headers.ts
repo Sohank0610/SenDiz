@@ -16,9 +16,12 @@ export interface CspOptions {
   isDev?: boolean;
   /** White-label portal pages may be framed by the agency's own domain (Phase 5). */
   frameAncestors?: string;
+  /** Cloudflare account id: presigned uploads then go only to this account's R2 host. */
+  r2AccountId?: string;
 }
 
-export function buildCsp({ nonce, supabaseUrl, isDev = false, frameAncestors = "'none'" }: CspOptions): string {
+export function buildCsp({ nonce, supabaseUrl, isDev = false, frameAncestors = "'none'", r2AccountId }: CspOptions): string {
+  const r2 = r2AccountId && /^[a-f0-9]{32}$/i.test(r2AccountId) ? `https://${r2AccountId}.r2.cloudflarestorage.com` : 'https://*.r2.cloudflarestorage.com';
   const supabase = supabaseUrl ? new URL(supabaseUrl).origin : '';
   const supabaseWs = supabase ? supabase.replace(/^http/, 'ws') : '';
   const directives: Record<string, string[]> = {
@@ -37,7 +40,7 @@ export function buildCsp({ nonce, supabaseUrl, isDev = false, frameAncestors = "
     'img-src': ["'self'", 'data:', 'blob:', 'https:'],
     'font-src': ["'self'", 'data:'],
     // R2 presigned uploads go straight from the browser to the bucket.
-    'connect-src': ["'self'", supabase, supabaseWs, 'https://challenges.cloudflare.com', 'https://*.r2.cloudflarestorage.com', 'https://api.razorpay.com', 'https://lumberjack.razorpay.com', 'https://*.paddle.com'].filter(Boolean),
+    'connect-src': ["'self'", supabase, supabaseWs, 'https://challenges.cloudflare.com', r2, 'https://api.razorpay.com', 'https://lumberjack.razorpay.com', 'https://*.paddle.com'].filter(Boolean),
     'frame-src': ['https://challenges.cloudflare.com', 'https://api.razorpay.com', 'https://checkout.razorpay.com', 'https://buy.paddle.com', 'https://sandbox-buy.paddle.com'],
     'worker-src': ["'self'", 'blob:'],
     'object-src': ["'none'"],

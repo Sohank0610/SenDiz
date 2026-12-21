@@ -1,6 +1,6 @@
 'use server';
 import { PLANS, type PlanId } from '@sendiz/billing';
-import { applyBillingEvent, DomainError, endViewAs, resendMailer, sellerFromEnv, extendTrial, issueCreditNote, overridePlan, retryTarget, setFlag, startViewAs, writeAudit } from '@sendiz/db';
+import { acknowledgeSecurityAlert, applyBillingEvent, DomainError, endViewAs, resendMailer, sellerFromEnv, extendTrial, issueCreditNote, overridePlan, retryTarget, setFlag, startViewAs, writeAudit } from '@sendiz/db';
 import { invoices, webhookEvents } from '@sendiz/db/schema';
 import { Paddle, Razorpay } from '@sendiz/billing/providers';
 import { eq } from '@sendiz/db/orm';
@@ -128,5 +128,16 @@ export async function replayWebhookAction(input: { id: string }) {
     await writeAudit(db(), { action: 'admin.webhook_replay', actorUserId: admin.id, targetType: 'webhook_event', targetId: row.eventId, meta: { provider: row.provider, result: r.status }, ip: await requestIp() });
     revalidatePath('/admin', 'layout');
     return { status: r.status };
+  });
+}
+
+export async function acknowledgeAlertAction(input: { id: string }) {
+  return run(async () => {
+    const admin = await requireAdmin();
+    const v = z.object({ id: uuid }).parse(input);
+    if (!(await acknowledgeSecurityAlert(db(), v.id, admin.id))) throw new ActionError('Alert already acknowledged.');
+    await writeAudit(db(), { action: 'admin.alert_acknowledged', actorUserId: admin.id, targetType: 'security_alert', targetId: v.id, ip: await requestIp() });
+    revalidatePath('/admin/security');
+    return undefined;
   });
 }

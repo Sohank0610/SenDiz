@@ -38,6 +38,7 @@ export default async function OrgPage() {
               billingStateCode: org!.billingStateCode ?? '',
               billingAddress: org!.billingAddress ?? '',
             }}
+            deletionDueAt={org!.deletionDueAt?.toISOString() ?? null}
           />
         </CardContent>
       </Card>

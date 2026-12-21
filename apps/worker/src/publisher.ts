@@ -10,7 +10,7 @@
  *     user is asked to check, instead of risking a duplicate.
  */
 import { AdapterError, applyUtm, preflight, type MediaItem, type PlatformId } from '@sendiz/adapters';
-import { chargeX, getSecret, needsApproval, refreshPostStatus, sendAlert, updateSecret, xCreditCostMicros, xCreditsLeft, xCreditsMessage, xCreditsNeeded, type DB } from '@sendiz/db';
+import { chargeX, getSecret, needsApproval, orgDeletionPending, refreshPostStatus, sendAlert, updateSecret, xCreditCostMicros, xCreditsLeft, xCreditsMessage, xCreditsNeeded, type DB } from '@sendiz/db';
 import { channels, mediaAssets, posts, postTargets, usageEvents, workspaces } from '@sendiz/db/schema';
 import { and, eq, inArray, sql } from '@sendiz/db/orm';
 import type { WorkerDeps } from './deps';
@@ -84,6 +84,15 @@ export async function processTarget(deps: WorkerDeps, targetId: string): Promise
       .set({ status: 'draft', attempts: sql`greatest(${postTargets.attempts} - 1, 0)`, publishStartedAt: null, lastErrorCode: 'APPROVAL_REQUIRED', lastErrorMessage: 'This post needs client approval before it can publish.' })
       .where(eq(postTargets.id, t.id));
     deps.log('publish.blocked_unapproved', { targetId: t.id });
+    return 'skipped';
+  }
+  // The owner asked to delete the organization: nothing more goes out while the 30 days run.
+  if (await orgDeletionPending(deps.db, t.orgId)) {
+    await deps.db
+      .update(postTargets)
+      .set({ status: 'draft', attempts: sql`greatest(${postTargets.attempts} - 1, 0)`, publishStartedAt: null, lastErrorCode: 'ORG_DELETION_PENDING', lastErrorMessage: 'Publishing is paused because this organization is scheduled for deletion.' })
+      .where(eq(postTargets.id, t.id));
+    deps.log('publish.blocked_org_deletion', { targetId: t.id });
     return 'skipped';
   }
   await refreshPostStatus(deps.db, t.postId);

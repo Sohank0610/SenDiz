@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getDb, writeAudit } from '@sendiz/db';
+import { currentConsents, getDb, recordConsent, writeAudit } from '@sendiz/db';
 import { clientIp } from '@/lib/security/request';
 import { supabaseServer } from '@/lib/supabase/server';
 
@@ -25,5 +25,14 @@ export async function GET(req: Request) {
     meta: { method: data.user.app_metadata?.provider ?? 'oauth' },
     ip: clientIp(req.headers),
   });
+  // New accounts arriving from the sign-up page via Google/Apple accepted the terms shown there.
+  if (next === '/onboarding') {
+    const { latest } = await currentConsents(getDb(), 'user', data.user.id);
+    if (!latest.has('terms')) {
+      const subject = { subjectType: 'user' as const, subjectId: data.user.id, source: 'signup_oauth', ip: clientIp(req.headers) };
+      await recordConsent(getDb(), { ...subject, purpose: 'terms', granted: true });
+      await recordConsent(getDb(), { ...subject, purpose: 'privacy', granted: true });
+    }
+  }
   return NextResponse.redirect(new URL(next, base));
 }

@@ -1,6 +1,7 @@
 import 'server-only';
 import type { NormalizedEvent } from '@sendiz/billing/providers';
-import { applyBillingEvent, resendMailer, sellerFromEnv } from '@sendiz/db';
+import { applyBillingEvent, resendMailer, sellerFromEnv, writeAudit } from '@sendiz/db';
+import { clientIp } from './security/request';
 import { NextResponse } from 'next/server';
 import { runFollowUps } from './billing-service';
 import { db } from './db';
@@ -16,7 +17,10 @@ export async function handleWebhook(req: Request, provider: { verify: (raw: stri
   if (!provider) return NextResponse.json({ error: 'Not configured' }, { status: 503 });
   const raw = await req.text();
   if (raw.length > MAX_BODY) return NextResponse.json({ error: 'Too large' }, { status: 413 });
-  if (!provider.verify(raw, req.headers)) return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+  if (!provider.verify(raw, req.headers)) {
+    await writeAudit(db(), { action: 'webhook.signature_failed', meta: { provider: new URL(req.url).pathname.split('/').pop() }, ip: clientIp(req.headers) });
+    return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+  }
   let ev: NormalizedEvent;
   let body: unknown;
   try {

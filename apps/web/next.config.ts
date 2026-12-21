@@ -17,7 +17,11 @@ const config: NextConfig = {
   htmlLimitedBots: /.*/,
   // Noto fonts for invoice/report PDFs (packages/billing/src/fonts.ts).
   outputFileTracingIncludes: { '/**': ['../../packages/billing/fonts/**'] },
-  // Security headers (incl. nonce CSP) are set per request in src/middleware.ts.
+  // Security headers (incl. nonce CSP) are set per request in src/middleware.ts. The middleware
+  // skips static assets, so the headers that matter for them are also set here for every path.
+  async headers() {
+    return [{ source: '/:path*', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] }];
+  },
   experimental: { serverActions: { bodySizeLimit: '1mb' } },
 };
 

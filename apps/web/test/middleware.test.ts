@@ -72,6 +72,14 @@ describe('production policy', () => {
     expect(csp).not.toContain('unsafe-eval');
     expect(csp).toContain('upgrade-insecure-requests');
     expect(csp).toContain('connect-src \'self\' https://x.supabase.co wss://x.supabase.co');
+    // ZAP's CSP rule (10055) is ignored in .zap/rules.tsv for img-src https: and style-src
+    // 'unsafe-inline'; these assertions keep the parts that matter strict.
+    const script = /script-src ([^;]*)/.exec(csp)![1]!;
+    expect(script).toContain("'strict-dynamic'");
+    expect(script).not.toMatch(/(^|\s)(\*|https:|http:|'unsafe-inline')(\s|$)/);
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(buildCsp({ nonce: 'abc', r2AccountId: '0123456789abcdef0123456789abcdef' })).toContain('https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com');
     const h = securityHeaders(csp, false);
     expect(h['Strict-Transport-Security']).toBe('max-age=63072000; includeSubDomains; preload');
   });

@@ -1,0 +1,60 @@
+name: Daily off-site backup
+
+# Spec B9: Supabase PITR covers point-in-time restore; this adds a daily encrypted dump stored in a
+# separate Cloudflare account's R2 bucket. Backups are encrypted with an age *public* key, so this
+# runner (and anyone who reads its logs) can never decrypt them; the private key stays offline.
+#
+# Repository secrets needed:
+#   BACKUP_DATABASE_URL        read-only Postgres URL (Supabase "session" pooler or direct)
+#   BACKUP_AGE_RECIPIENT       age public key (age1...) of the offline restore key
+#   R2_BACKUP_ACCOUNT_ID       the *separate* Cloudflare account
+#   R2_BACKUP_ACCESS_KEY_ID / R2_BACKUP_SECRET_ACCESS_KEY   token limited to the backup bucket
+#   R2_BACKUP_BUCKET           bucket name
+# Set a lifecycle rule on the bucket (for example delete after 35 days). Restore drill: SECURITY.md.
+
+on:
+  schedule:
+    - cron: '30 20 * * *' # 02:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Install pg_dump 17 and age
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-client-17 age
+      - name: Dump, encrypt, upload
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          ACCOUNT: ${{ secrets.R2_BACKUP_ACCOUNT_ID }}
+          BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+        run: |
+          set -euo pipefail
+          for v in DATABASE_URL AGE_RECIPIENT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY ACCOUNT BUCKET; do
+            if [ -z "${!v}" ]; then echo "::error::secret for $v is not set"; exit 1; fi
+          done
+          name="sendiz-$(date -u +%Y-%m-%dT%H%MZ).dump.age"
+          # Custom format (compressed); public and app schemas plus auth and vault (tokens stay encrypted).
+          pg_dump --format=custom --no-owner --no-privileges \
+            --schema=public --schema=app --schema=auth --schema=vault \
+            "$DATABASE_URL" | age --encrypt --recipient "$AGE_RECIPIENT" > "$name"
+          test -s "$name"
+          aws s3 cp "$name" "s3://$BUCKET/db/$name" --endpoint-url "https://$ACCOUNT.r2.cloudflarestorage.com" --only-show-errors
+          echo "Uploaded $name ($(stat -c %s "$name") bytes)"

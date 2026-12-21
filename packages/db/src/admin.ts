@@ -153,7 +153,8 @@ export async function costVsRevenue(db: DB, now = new Date(), env = process.env)
     .from(invoices)
     .where(gte(invoices.issuedAt, since))
     .groupBy(invoices.orgId, invoices.currency);
-  const ids = [...new Set([...cost.map((c) => c.orgId), ...rev.map((r) => r.orgId)])];
+  // Invoices of deleted orgs have no org any more; they are not part of the per-org view.
+  const ids = [...new Set([...cost.map((c) => c.orgId), ...rev.flatMap((r) => (r.orgId ? [r.orgId] : []))])];
   const names = ids.length ? await db.select({ id: organizations.id, name: organizations.name, plan: organizations.plan }).from(organizations).where(inArray(organizations.id, ids)) : [];
   return ids
     .map((id) => {

@@ -9,6 +9,7 @@ import {
   QuotaError,
   submitForReview,
   writeAudit,
+  recordConsent,
 } from '@sendiz/db';
 import { posts, reviewers } from '@sendiz/db/schema';
 import { and, eq, isNotNull } from '@sendiz/db/orm';
@@ -105,8 +106,14 @@ export async function saveReviewerAction(input: z.input<typeof reviewerSchema>) 
     const numberChanged = (existing?.whatsappE164 ?? null) !== phone;
     const consentAt = !phone ? null : v.whatsappConsent ? (numberChanged || !existing?.whatsappConsentAt ? new Date() : existing.whatsappConsentAt) : null;
     const values = { name: v.name, email: v.email || null, whatsappE164: phone, whatsappConsentAt: consentAt, whatsappOptOutAt: optedOut?.at ?? (numberChanged ? null : (existing?.whatsappOptOutAt ?? null)) };
+    let reviewerId = existing?.id;
     if (existing) await db().update(reviewers).set(values).where(eq(reviewers.id, existing.id));
-    else await db().insert(reviewers).values({ ...values, orgId: access.orgId, workspaceId: v.workspaceId });
+    else reviewerId = (await db().insert(reviewers).values({ ...values, orgId: access.orgId, workspaceId: v.workspaceId }).returning({ id: reviewers.id }))[0]!.id;
+    // Consent log: the manager confirms the reviewer agreed to WhatsApp messages (or withdrew).
+    const hadConsent = !!existing?.whatsappConsentAt;
+    if ((consentAt?.getTime() ?? null) !== (existing?.whatsappConsentAt?.getTime() ?? null) && (!!consentAt || hadConsent)) {
+      await recordConsent(db(), { subjectType: 'reviewer', subjectId: reviewerId!, orgId: access.orgId, purpose: 'whatsapp_approvals', granted: !!consentAt, source: 'manager_attested', ip: await requestIp() });
+    }
     revalidatePath('/app/w', 'layout');
     return { optedOut: !!values.whatsappOptOutAt };
   });

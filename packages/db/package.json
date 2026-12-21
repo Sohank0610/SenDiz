@@ -10,12 +10,15 @@
     "./schema": "./src/schema.ts",
     "./authz": "./src/authz.ts",
     "./testing": "./src/testing.ts",
-    "./orm": "./src/orm.ts"
+    "./orm": "./src/orm.ts",
+    "./monitoring": "./src/monitoring.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "generate": "drizzle-kit generate",
-    "migrate": "tsx src/migrate.ts"
+    "migrate": "tsx src/migrate.ts",
+    "db:seed": "tsx src/seed.ts",
+    "monitors:setup": "tsx scripts/betterstack-monitors.ts"
   },
   "dependencies": {
     "@sendiz/billing": "workspace:*",

@@ -2,7 +2,7 @@
 import { Alert, Button, Input, Select } from '@sendiz/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { endViewAsAction, extendTrialAction, overridePlanAction, refundAction, replayWebhookAction, retryDeadLetterAction, setFlagAction, startViewAsAction } from '@/server/admin';
+import { endViewAsAction, extendTrialAction, overridePlanAction, refundAction, replayWebhookAction, retryDeadLetterAction, setFlagAction, startViewAsAction, acknowledgeAlertAction } from '@/server/admin';
 
 export function ReplayButton({ id }: { id: string }) {
   const { pending, msg, act } = useAct();
@@ -77,4 +77,9 @@ export function RefundForm({ invoiceId, max, currency }: { invoiceId: string; ma
 export function EndViewAs({ orgId, sessionId }: { orgId: string; sessionId: string }) {
   const router = useRouter();
   return <Button size="sm" variant="outline" onClick={async () => { await endViewAsAction({ orgId, sessionId }); router.push(`/admin/orgs/${orgId}`); }}>End view</Button>;
+}
+
+export function AckButton({ id }: { id: string }) {
+  const { pending, msg, act } = useAct();
+  return <span className="inline-flex items-center gap-2"><Button size="sm" variant="outline" disabled={pending} onClick={() => act(() => acknowledgeAlertAction({ id }), 'Acknowledged')}>Acknowledge</Button>{msg && <span className={`text-xs ${msg.tone === 'error' ? 'text-coral' : 'text-emerald'}`}>{msg.text}</span>}</span>;
 }

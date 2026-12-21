@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
-import { completeTelegramLink, telegramBot } from '@sendiz/db';
+import { completeTelegramLink, telegramBot, writeAudit } from '@sendiz/db';
+import { clientIp } from '@/lib/security/request';
 import { db } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -14,7 +15,10 @@ export async function POST(req: Request) {
   if (!secret) return new Response('Not configured', { status: 503 });
   const got = Buffer.from(req.headers.get('x-telegram-bot-api-secret-token') ?? '');
   const want = Buffer.from(secret);
-  if (got.length !== want.length || !timingSafeEqual(got, want)) return new Response('Forbidden', { status: 401 });
+  if (got.length !== want.length || !timingSafeEqual(got, want)) {
+    await writeAudit(db(), { action: 'webhook.signature_failed', meta: { provider: 'telegram' }, ip: clientIp(req.headers) });
+    return new Response('Forbidden', { status: 401 });
+  }
   const raw = await req.text();
   if (raw.length > 100_000) return new Response('Too large', { status: 413 });
   let update: { message?: { chat?: { id?: number }; text?: string } };

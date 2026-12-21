@@ -20,3 +20,7 @@ export * from './analytics';
 export * from './reports';
 export * from './lifecycle';
 export * from './admin';
+export * from './privacy';
+export { DomainError } from './errors';
+export * from './monitoring';
+export * from './security-alerts';
