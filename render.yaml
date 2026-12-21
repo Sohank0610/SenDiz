@@ -1,0 +1,56 @@
+# Render Blueprint: the SenDiz publishing worker on Render's free plan.
+# A free web service sleeps after 15 min without inbound traffic; the worker pings its own
+# RENDER_EXTERNAL_URL/healthz every 10 min (apps/worker/src/hosting.ts), so it stays awake.
+# One always-on free service uses ~744 of the 750 free instance hours a month: keep no other
+# free Render service running, or Render suspends free services until the next month.
+# Secrets (sync: false) are entered in the Render dashboard, or uploaded with
+# "Add from .env" using the file made by `node infra/render-worker-env.mjs`.
+services:
+  - type: web
+    name: sendiz-worker
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/worker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - apps/worker/**
+        - packages/db/**
+        - packages/adapters/**
+        - packages/billing/**
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - package.json
+        - render.yaml
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "8081"
+      - key: APP_URL
+        value: https://sendiz.vercel.app
+      - key: DATABASE_URL
+        sync: false
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: IP_HASH_SALT
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false

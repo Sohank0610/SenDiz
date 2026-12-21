@@ -4,6 +4,7 @@ import { mediaAssets } from '@sendiz/db/schema';
 import { and, eq, sql } from '@sendiz/db/orm';
 import { PgBoss } from 'pg-boss';
 import { depsFromEnv } from './env';
+import { healthPort, KEEPALIVE_MS, keepAliveUrl, pingKeepAlive } from './hosting';
 import { monthlyReports, pullMetrics } from './analytics';
 import { createWorker } from './loop';
 import { makeEnqueuers, startQueues } from './queues';
@@ -89,7 +90,21 @@ const timers = [
 const heartbeat = createWorker({ log, intervalMs: Number(process.env.WORKER_TICK_MS ?? 30_000), checkDb: async () => void (await db.execute(sql`select 1`)) });
 await heartbeat.start();
 
-const port = Number(process.env.WORKER_HEALTH_PORT ?? 8081);
+// Free always-on hosting (Render): ping our own public /healthz so the service never idles out.
+const keepAlive = keepAliveUrl(process.env);
+if (keepAlive) {
+  // No ping at start-up (the public URL isn't routed yet); a failed ping is logged, not sent to Sentry.
+  timers.push(
+    setInterval(() => {
+      pingKeepAlive(keepAlive).catch((e) =>
+        console.error(JSON.stringify({ level: 'error', svc: 'worker', msg: 'keepalive failed', error: String((e as Error).message).slice(0, 200), t: new Date().toISOString() })),
+      );
+    }, KEEPALIVE_MS),
+  );
+  log('keep-alive enabled', { url: keepAlive, everyMs: KEEPALIVE_MS });
+}
+
+const port = healthPort(process.env);
 const server = createServer((req, res) => {
   if (req.url === '/healthz') {
     const ok = heartbeat.healthy();
