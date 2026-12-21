@@ -57,7 +57,16 @@ export function flowResponse(r: { status: number; body: unknown; retryAfter?: nu
  * New-device email alert (spec B9). A device = user agent + country; if this user has logged in
  * before but never from this device, email them.
  */
+/** Best effort: a failed alert email (for example Resend not set up yet) must never block sign-in. */
 export async function alertIfNewDevice(req: Request, userId: string, email: string): Promise<void> {
+  try {
+    await newDeviceAlert(req, userId, email);
+  } catch (e) {
+    console.warn('new-device alert not sent:', (e as Error).message);
+  }
+}
+
+async function newDeviceAlert(req: Request, userId: string, email: string): Promise<void> {
   const device = deviceHash(req);
   // Skip the login row the flow just wrote (offset 1) and compare with earlier sign-ins.
   const prior = await getDb()
