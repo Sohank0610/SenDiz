@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "deploy:web": "vercel deploy --prod --yes --regions bom1",
     "db:generate": "pnpm --filter @sendiz/db generate",
     "db:migrate": "pnpm --filter @sendiz/db migrate",
     "db:seed": "pnpm --filter @sendiz/db db:seed",
