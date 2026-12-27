@@ -35,5 +35,6 @@ export function preflight(i: PreflightInput): PreflightIssue[] {
   const parts = [i.text, ...(i.thread ?? [])];
   for (const t of validateText(i.platform, parts, { meta: i.channel.meta as { maxChars?: number }, hasMedia: i.media.length > 0 })) issues.push(t);
   for (const m of validateMedia(i.platform, i.media) as MediaIssue[]) issues.push({ code: m.code, message: m.message });
+  if (i.platform === 'instagram' && !i.media.length) issues.push({ code: 'MEDIA_REQUIRED', message: 'Instagram posts need a photo or video. Add one, or unselect Instagram.' });
   return issues;
 }

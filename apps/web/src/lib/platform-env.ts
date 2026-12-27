@@ -1,5 +1,5 @@
 import 'server-only';
-import { guardedFetch, MemoryStore, R2Store, WAVE_A, waveBAppFromEnv, type AppCredentials, type ObjectStore, type PlatformId } from '@sendiz/adapters';
+import { guardedFetch, MemoryStore, PLATFORMS, R2Store, WAVE_A, waveBAppFromEnv, type AppCredentials, type ObjectStore, type PlatformId } from '@sendiz/adapters';
 import { getSecret } from '@sendiz/db';
 import { mastodonApps, orgApiKeys } from '@sendiz/db/schema';
 import { and, eq } from '@sendiz/db/orm';
@@ -42,9 +42,9 @@ export function redirectUri(platform: PlatformId): string {
 
 /** Platforms that need app keys SenDiz (or this org) does not have yet. */
 export async function platformsNotSetUp(orgId: string): Promise<PlatformId[]> {
-  const need: PlatformId[] = ['x', 'linkedin', 'telegram'];
-  const found = await Promise.all(need.map((p) => appCredentials(p, orgId)));
-  return need.filter((_, i) => !found[i]);
+  const need: PlatformId[] = ['instagram', 'x', 'linkedin', 'telegram'];
+  const [on, ...found] = await Promise.all([enabledPlatformsLive(), ...need.map((p) => appCredentials(p, orgId))]);
+  return need.filter((p, i) => !found[i] || (PLATFORMS[p].wave === 'B' && !on.includes(p)));
 }
 
 /** SenDiz's app credentials, or the org's own X developer key when it has one. */

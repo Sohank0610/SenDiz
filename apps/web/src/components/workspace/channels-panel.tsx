@@ -17,7 +17,7 @@ export interface ChannelRow {
   disconnected: boolean;
 }
 
-const NAMES = { x: 'X', linkedin: 'LinkedIn', mastodon: 'Mastodon', bluesky: 'Bluesky', telegram: 'Telegram', discord: 'Discord' };
+const NAMES = { instagram: 'Instagram', x: 'X', linkedin: 'LinkedIn', mastodon: 'Mastodon', bluesky: 'Bluesky', telegram: 'Telegram', discord: 'Discord' };
 
 type Form = null | 'mastodon' | 'bluesky' | 'telegram' | 'discord';
 
@@ -47,7 +47,7 @@ export function ChannelsPanel({ workspaceId, returnTo, channels, telegramBot, no
                 <ChannelBadge status={c.status} expiresAt={c.tokenExpiresAt} />
               </span>
               <span className="flex items-center gap-2">
-                {(c.status === 'broken' || c.status === 'expiring') && ['x', 'linkedin'].includes(c.platform) && (
+                {(c.status === 'broken' || c.status === 'expiring') && ['instagram', 'x', 'linkedin'].includes(c.platform) && (
                   <Button asChild size="sm" variant="outline"><a href={oauth(c.platform)}>Reconnect</a></Button>
                 )}
                 {!c.disconnected && (
@@ -65,7 +65,7 @@ export function ChannelsPanel({ workspaceId, returnTo, channels, telegramBot, no
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
-        {(['x', 'linkedin'] as const).filter((p) => !notSetUp.includes(p)).map((p) => (
+        {(['instagram', 'x', 'linkedin'] as const).filter((p) => !notSetUp.includes(p)).map((p) => (
           <Button key={p} asChild variant="outline" size="sm"><a href={oauth(p)}><PlatformIcon platform={p} /> {NAMES[p]}</a></Button>
         ))}
         {(['bluesky', 'mastodon', 'discord', 'telegram'] as const).filter((p) => !notSetUp.includes(p)).map((p) => (

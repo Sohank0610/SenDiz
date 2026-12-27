@@ -51,7 +51,7 @@ describe('Wave B adapters (Phase 5 step 9)', () => {
     const { f, calls } = fake((c) => [200, c.url.includes('/comments') ? { id: 'c1' } : { id: '123_456' }]);
     const r = await facebookAdapter.publish(base({ meta: { pageId: '123' }, firstComment: 'Menu: link' }), { fetch: f });
     expect(r.externalId).toBe('123_456');
-    expect(calls[0]!.url).toMatch(/graph\.facebook\.com\/v21\.0\/123\/feed$/);
+    expect(calls[0]!.url).toMatch(/graph\.facebook\.com\/v25\.0\/123\/feed$/);
     expect(calls[0]!.body).toEqual({ message: 'Hello' });
     expect(calls[1]!.url).toMatch(/123_456\/comments$/);
   });
@@ -60,13 +60,25 @@ describe('Wave B adapters (Phase 5 step 9)', () => {
     const { f, calls } = fake((c) => {
       if (c.url.endsWith('/media')) return [200, { id: 'container1' }];
       if (c.url.endsWith('/media_publish')) return [200, { id: 'media9' }];
+      if (c.url.includes('fields=status_code')) return [200, { status_code: 'FINISHED' }];
       return [200, { permalink: 'https://instagram.com/p/abc' }];
     });
     const r = await instagramAdapter.publish(base({ meta: { igUserId: '17841' }, media: [img()] }), { fetch: f });
     expect(r).toEqual({ externalId: 'media9', url: 'https://instagram.com/p/abc' });
     expect(calls[0]!.body).toEqual({ image_url: 'https://r2.example/signed.jpg', caption: 'Hello' });
-    expect(calls[1]!.body).toEqual({ creation_id: 'container1' });
+    expect(calls[1]!.url).toContain('container1?fields=status_code'); // waits until the photo is ready
+    expect(calls[2]!.body).toEqual({ creation_id: 'container1' });
     await expect(instagramAdapter.publish(base({ meta: { igUserId: '1' } }), { fetch: f })).rejects.toMatchObject({ code: 'MEDIA_REQUIRED' });
+  });
+
+  it('Instagram: a post without a photo is stopped before publishing', () => {
+    const input = { platform: 'instagram' as const, channel: { status: 'connected' as const, tokenExpiresAt: null, meta: {}, displayName: 'x' }, text: 'hi', thread: null, media: [], enabledPlatforms: ['instagram' as const], scheduledAt: new Date(), now: new Date() };
+    expect(preflight(input).map((i) => i.code)).toContain('MEDIA_REQUIRED');
+  });
+
+  it('Instagram: falls back to basic counts without the insights permission', async () => {
+    const { f } = fake((c) => (c.url.includes('/insights') ? [403, { error: { message: 'no permission', code: 10 } }] : [200, { like_count: 7, comments_count: 2 }]));
+    expect(await instagramAdapter.fetchMetrics!({ accessToken: 't' }, {}, 'media9', { fetch: f })).toEqual({ likes: 7, comments: 2 });
   });
 
   it('Threads: text post, thread parts as replies', async () => {

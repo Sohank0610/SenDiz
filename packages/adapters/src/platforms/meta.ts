@@ -14,12 +14,13 @@
 import { bearer, request, str } from '../http';
 import { AdapterError, type AdapterContext, type ConnectResult, type MediaItem, type PlatformAdapter } from '../types';
 
-export const GRAPH_VERSION = 'v21.0';
+export const GRAPH_VERSION = 'v25.0';
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
 const THREADS = 'https://graph.threads.net/v1.0';
 
 export const FACEBOOK_SCOPES = ['pages_show_list', 'pages_manage_posts', 'pages_read_engagement', 'read_insights'];
-export const INSTAGRAM_SCOPES = ['pages_show_list', 'pages_read_engagement', 'instagram_basic', 'instagram_content_publish', 'instagram_manage_insights', 'business_management'];
+/** Exactly what Meta's "Add all required permissions" adds; asking for more makes the login fail. */
+export const INSTAGRAM_SCOPES = ['pages_show_list', 'pages_read_engagement', 'instagram_basic', 'instagram_content_publish', 'business_management'];
 export const THREADS_SCOPES = ['threads_basic', 'threads_content_publish', 'threads_manage_insights'];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -181,7 +182,8 @@ export const instagramAdapter: PlatformAdapter = {
       else body.caption = input.text;
       if (!carousel && m.altText && !isVideo(m)) body.alt_text = m.altText.slice(0, 1000);
       const r = await request<{ id: string }>(ctx.fetch, 'Instagram', `${GRAPH}/${ig}/media`, { headers: bearer(token), json: body });
-      if (isVideo(m)) await waitForContainer(GRAPH, r.data.id, token, ctx, 'Instagram');
+      // Photos are also fetched by Instagram in the background; publishing too early is refused.
+      await waitForContainer(GRAPH, r.data.id, token, ctx, 'Instagram');
       return r.data.id;
     };
     let creation: string;
@@ -201,9 +203,14 @@ export const instagramAdapter: PlatformAdapter = {
 
   async fetchMetrics(credentials, _meta, externalId, ctx) {
     const token = str(credentials.accessToken, 'token');
-    const { data } = await request<{ data: { name: string; values?: { value: number }[]; total_value?: { value: number } }[] }>(
-      ctx.fetch, 'Instagram', `${GRAPH}/${encodeURIComponent(externalId)}/insights?metric=reach,likes,comments,shares,saved`, { headers: bearer(token) },
-    );
+    type Insights = { data: { name: string; values?: { value: number }[]; total_value?: { value: number } }[] };
+    const insights = await request<Insights>(ctx.fetch, 'Instagram', `${GRAPH}/${encodeURIComponent(externalId)}/insights?metric=reach,likes,comments,shares,saved`, { headers: bearer(token) }).catch(() => null);
+    if (!insights) {
+      // Reach, shares and saves need instagram_manage_insights; the basic counts do not.
+      const { data: c } = await request<{ like_count?: number; comments_count?: number }>(ctx.fetch, 'Instagram', `${GRAPH}/${encodeURIComponent(externalId)}?fields=like_count,comments_count`, { headers: bearer(token) });
+      return { likes: c.like_count ?? null, comments: c.comments_count ?? null };
+    }
+    const { data } = insights;
     const v = (n: string) => { const d = data.data.find((x) => x.name === n); return d?.total_value?.value ?? d?.values?.[0]?.value ?? null; };
     return { impressions: v('reach'), likes: v('likes'), comments: v('comments'), shares: v('shares'), clicks: v('saved') };
   },

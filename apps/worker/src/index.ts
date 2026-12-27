@@ -7,7 +7,7 @@ import { depsFromEnv } from './env';
 import { healthPort, KEEPALIVE_MS, keepAliveUrl, pingKeepAlive } from './hosting';
 import { monthlyReports, pullMetrics } from './analytics';
 import { createWorker } from './loop';
-import { makeEnqueuers, startQueues } from './queues';
+import { makeEnqueuers, queueStarter, startScanQueue } from './queues';
 import { alertExpiring, dispatchDue, enqueuePendingScans, preflightUpcoming, refreshTokens, sweep } from './scheduler';
 
 const log = (msg: string, meta?: Record<string, unknown>) =>
@@ -24,8 +24,10 @@ const boss = new PgBoss({ connectionString: url, schema: 'pgboss', max: 3 });
 boss.on('error', (e) => console.error(JSON.stringify({ level: 'error', svc: 'worker', msg: 'pg-boss', error: String(e) })));
 await boss.start();
 const deps = depsFromEnv(db, makeEnqueuers(boss));
-const baseEnabled = [...deps.enabledPlatforms]; // from ENABLED_WAVE_B at start-up
-await startQueues(boss, deps);
+const baseEnabled = [...deps.enabledPlatforms]; // Wave A + ENABLED_WAVE_B at start-up
+const startPlatforms = queueStarter(boss, deps);
+await startPlatforms(baseEnabled);
+await startScanQueue(boss, deps);
 
 /** Run `fn` every `ms`, never overlapping itself; errors are logged, not fatal. */
 function every(name: string, ms: number, fn: () => Promise<unknown>) {
@@ -69,6 +71,7 @@ const timers = [
   every('platform-flags', 60_000, async () => {
     const flagged = (await enabledWaveBFromFlags(deps.db)) as typeof deps.enabledPlatforms;
     const next = [...new Set([...baseEnabled, ...flagged])];
+    await startPlatforms(next); // a queue must exist before a post can be sent to it
     deps.enabledPlatforms.splice(0, deps.enabledPlatforms.length, ...next);
   }),
   every('approval-timers', 60_000, () =>

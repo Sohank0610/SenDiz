@@ -4,7 +4,7 @@ import { eq } from '@sendiz/db/orm';
 import { pgBossDb } from '@sendiz/db/testing';
 import { PgBoss } from 'pg-boss';
 import { afterAll, expect, it } from 'vitest';
-import { makeEnqueuers, startQueues } from '../src/queues';
+import { makeEnqueuers, publishQueue, queueStarter, startQueues } from '../src/queues';
 import { dispatchDue } from '../src/scheduler';
 import { harness, type Harness } from './harness';
 
@@ -33,4 +33,10 @@ it('dispatcher -> pg-boss platform queue -> worker -> published (real queue)', a
   }
   expect(status).toBe('published');
   expect(h.adapter.posts).toHaveLength(1);
+
+  // A platform switched on while the worker runs gets its own queue, once.
+  const start = queueStarter(boss, h.deps);
+  await start(['instagram']);
+  await start(['instagram']);
+  expect(await boss.getQueue(publishQueue('instagram'))).toBeTruthy();
 }, 60_000);
