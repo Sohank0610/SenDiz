@@ -1,10 +1,12 @@
 import { rejectCrossOrigin } from '@/lib/server-auth';
 import { supabaseServer } from '@/lib/supabase/server';
+import { twoFactorOn } from '@/lib/two-factor';
 
 /** Start TOTP enrollment: returns the QR code (SVG data URL) and the manual-entry secret. */
 export async function POST(req: Request) {
   const blocked = rejectCrossOrigin(req);
   if (blocked) return blocked;
+  if (!twoFactorOn()) return Response.json({ error: 'Two-factor sign-in is off.' }, { status: 404 });
   const supabase = await supabaseServer();
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) return Response.json({ error: 'Sign in required' }, { status: 401 });

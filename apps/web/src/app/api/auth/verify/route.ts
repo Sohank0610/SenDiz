@@ -3,6 +3,7 @@ import { after } from 'next/server';
 import { clientIp } from '@/lib/security/request';
 import { alertIfNewDevice, credentialDeps, flowResponse, ipGuard, rejectCrossOrigin } from '@/lib/server-auth';
 import { supabaseServer } from '@/lib/supabase/server';
+import { twoFactorOn } from '@/lib/two-factor';
 
 export async function POST(req: Request) {
   const blocked = rejectCrossOrigin(req);
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
         const { data, error } = await supabase.auth.verifyOtp({ email: e, token: code, type: 'email' });
         if (error || !data.user) return null;
         email = data.user.email ?? e;
-        mfa = !!data.user.factors?.some((x) => x.status === 'verified');
+        mfa = twoFactorOn() && !!data.user.factors?.some((x) => x.status === 'verified');
         return { userId: data.user.id };
       },
     },

@@ -19,6 +19,7 @@ import { getMfaState, getSessionUser, type SessionUser } from './auth';
 import { db } from './db';
 import { limit } from './security/rate-limit';
 import { clientIp } from './security/request';
+import { twoFactorOn } from './two-factor';
 
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
@@ -75,7 +76,7 @@ export async function guard(g: OrgGuard | WsGuard) {
   }
   const privileged = access.orgRole === 'owner' || access.orgRole === 'admin';
   const needsPrivilege = 'minOrgRole' in g && (g.minOrgRole === 'admin' || g.minOrgRole === 'owner');
-  if (privileged && needsPrivilege && g.requireMfa !== false) {
+  if (twoFactorOn() && privileged && needsPrivilege && g.requireMfa !== false) {
     const mfa = await getMfaState();
     if (mfa.currentLevel !== 'aal2') {
       throw new AuthzError(403, 'Set up and verify two-factor authentication to do this.');

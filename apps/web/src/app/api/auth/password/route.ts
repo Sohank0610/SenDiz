@@ -7,6 +7,7 @@ import { clientIp } from '@/lib/security/request';
 import { revokeAllSessions } from '@/lib/sessions';
 import { rejectCrossOrigin } from '@/lib/server-auth';
 import { supabaseServer } from '@/lib/supabase/server';
+import { twoFactorOn } from '@/lib/two-factor';
 
 const schema = z.object({ password: z.string().max(128) });
 
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
   const rl = await limit('pwchange:user', auth.user.id, 5, '1 h');
   if (!rl.success) return tooManyRequests(rl.retryAfter);
   const mfa = await getMfaState();
-  if (mfa.verifiedFactors.length > 0 && mfa.currentLevel !== 'aal2') {
+  if (twoFactorOn() && mfa.verifiedFactors.length > 0 && mfa.currentLevel !== 'aal2') {
     return Response.json({ error: 'Verify your second factor first.' }, { status: 403 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));

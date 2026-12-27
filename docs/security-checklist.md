@@ -8,7 +8,7 @@ Settings that live in dashboards rather than in the repo. Apply them before goin
 - **Email template (Magic Link / OTP):** show `{{ .Token }}` (the app signs in with the 6-digit code, not a link).
 - **Passwords:** minimum length 10; turn on *leaked password protection* (the app also checks HIBP itself).
 - **Sessions:** JWT expiry **900 seconds**; refresh token rotation on, with reuse interval 10 s; detect compromised tokens on.
-- **MFA:** enable **TOTP** and **WebAuthn (passkeys)**. The app requires a factor and an aal2 session for owners and admins.
+- **MFA:** enable **TOTP** and **WebAuthn (passkeys)**. Off for now: the app asks owners and admins for it only when `TWO_FACTOR_LOGIN=on` is set.
 - **Rate limits:** keep Supabase's defaults; the app adds its own (5 attempts per 15 minutes, then exponential lockout).
 - **Service role key:** stored only in Coolify secrets for web and worker.
 

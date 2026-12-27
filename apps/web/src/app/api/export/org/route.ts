@@ -3,11 +3,12 @@ import { db } from '@/lib/db';
 import { getMfaState, getSessionUser } from '@/lib/auth';
 import { limit, tooManyRequests } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
+import { twoFactorOn } from '@/lib/two-factor';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Owners and admins (with a verified second factor) download everything in the organization. */
+/** Owners and admins (with a second factor when it is on) download everything in the organization. */
 export async function GET(req: Request) {
   const user = await getSessionUser();
   const orgId = new URL(req.url).searchParams.get('orgId') ?? '';
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
     if (e instanceof AuthzError) return new Response('Not found', { status: 404 });
     throw e;
   }
-  if ((await getMfaState()).currentLevel !== 'aal2') return new Response('Verify your second factor first (Settings → Security).', { status: 403 });
+  if (twoFactorOn() && (await getMfaState()).currentLevel !== 'aal2') return new Response('Verify your second factor first (Settings → Security).', { status: 403 });
   const rl = await limit('export:org', orgId, 3, '1 h');
   if (!rl.success) return tooManyRequests(rl.retryAfter);
   const data = await exportOrgData(db(), orgId);

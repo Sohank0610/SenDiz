@@ -2,6 +2,7 @@ import 'server-only';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { supabaseServer } from './supabase/server';
+import { twoFactorOn } from './two-factor';
 
 export interface SessionUser {
   id: string;
@@ -51,9 +52,11 @@ export const getMfaState = cache(async (): Promise<MfaState> => {
 
 /**
  * Spec B9: TOTP or passkey MFA is mandatory for owners and admins.
+ * Nothing is asked for while two-factor sign-in is off (lib/two-factor.ts).
  * Returns where to send the user, or null if the session satisfies the policy.
  */
 export function mfaRedirectFor(isPrivileged: boolean, mfa: MfaState): string | null {
+  if (!twoFactorOn()) return null;
   if (!isPrivileged) {
     // Anyone who enrolled MFA must still complete it.
     return mfa.nextLevel === 'aal2' && mfa.currentLevel !== 'aal2' ? '/auth/mfa' : null;
