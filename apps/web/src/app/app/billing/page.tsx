@@ -3,6 +3,7 @@ import { mainSubscription, usageSummary, withUser } from '@sendiz/db';
 import { creditNotes, invoices, organizations } from '@sendiz/db/schema';
 import { desc, eq } from '@sendiz/db/orm';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@sendiz/ui';
+import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getCurrentOrg } from '@/lib/tenancy';
@@ -13,7 +14,8 @@ export const metadata = { title: 'Plan and usage' };
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ pack?: string }> }) {
   const user = await requireUser();
-  const current = (await getCurrentOrg(user.id))!;
+  const current = await getCurrentOrg(user.id);
+  if (!current) redirect('/onboarding'); // the page renders alongside the layout, which redirects too
   const canManage = current.role === 'owner' || current.role === 'admin';
   const [org] = await withUser(db(), user.id, (tx) => tx.select().from(organizations).where(eq(organizations.id, current.id)));
   const [usage, sub] = await Promise.all([usageSummary(db(), current.id), mainSubscription(db(), current.id)]);

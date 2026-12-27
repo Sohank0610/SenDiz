@@ -3,6 +3,7 @@ import { LANGUAGES } from '@sendiz/ai';
 import { PLANS, effectivePlan, workspaceLimit } from '@sendiz/billing';
 import { Building2, Plus } from 'lucide-react';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { getCurrentOrg, listMyWorkspaces } from '@/lib/tenancy';
 import { WorkspaceForm } from '@/components/app/workspace-form';
@@ -11,7 +12,8 @@ export const metadata = { title: 'Workspaces' };
 
 export default async function WorkspacesPage() {
   const user = await requireUser();
-  const org = (await getCurrentOrg(user.id))!;
+  const org = await getCurrentOrg(user.id);
+  if (!org) redirect('/onboarding'); // the page renders alongside the layout, which redirects too
   const workspaces = await listMyWorkspaces(user.id, org.id);
   const canCreate = org.role === 'owner' || org.role === 'admin';
   const plan = effectivePlan(org.plan, org.trialEndsAt);

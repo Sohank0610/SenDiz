@@ -1,4 +1,5 @@
 'use server';
+import { randomUUID } from 'node:crypto';
 import { activeWorkspacePacks, withUser, writeAudit } from '@sendiz/db';
 import { organizations, workspaceMembers, workspaces } from '@sendiz/db/schema';
 import { effectivePlan, workspaceLimit } from '@sendiz/billing';
@@ -65,11 +66,13 @@ export async function createWorkspaceAction(input: z.input<typeof createSchema>)
           .from(workspaces)
           .where(and(eq(workspaces.orgId, v.orgId), eq(workspaces.slug, slug)));
         if (taken) continue;
-        const [row] = await tx
+        // No RETURNING: its row must pass the SELECT policy, which looks the workspace up by id and
+        // cannot see a row inserted by the same statement, so Postgres refuses the insert.
+        const id = randomUUID();
+        await tx
           .insert(workspaces)
-          .values({ orgId: v.orgId, name: v.name, slug, timezone: v.timezone, primaryLanguage: v.primaryLanguage })
-          .returning({ id: workspaces.id, slug: workspaces.slug });
-        return row!;
+          .values({ id, orgId: v.orgId, name: v.name, slug, timezone: v.timezone, primaryLanguage: v.primaryLanguage });
+        return { id, slug };
       }
       throw new ActionError('Choose a different workspace name.');
     });

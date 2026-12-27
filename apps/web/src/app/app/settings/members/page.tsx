@@ -1,4 +1,5 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@sendiz/ui';
+import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { listOrgMembers, listPendingInvites } from '@/lib/members';
 import { getCurrentOrg, listMyWorkspaces } from '@/lib/tenancy';
@@ -8,7 +9,8 @@ export const metadata = { title: 'Members' };
 
 export default async function MembersPage() {
   const user = await requireUser();
-  const org = (await getCurrentOrg(user.id))!;
+  const org = await getCurrentOrg(user.id);
+  if (!org) redirect('/onboarding'); // the page renders alongside the layout, which redirects too
   const isAdmin = org.role === 'owner' || org.role === 'admin';
   const [members, invites, workspaces] = await Promise.all([
     listOrgMembers(user.id, org.id),

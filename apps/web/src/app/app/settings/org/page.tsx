@@ -3,6 +3,7 @@ import { organizations } from '@sendiz/db/schema';
 import { PLANS, effectivePlan, GST_STATES } from '@sendiz/billing';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@sendiz/ui';
 import { eq } from '@sendiz/db/orm';
+import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getCurrentOrg } from '@/lib/tenancy';
@@ -12,7 +13,8 @@ export const metadata = { title: 'Organization' };
 
 export default async function OrgPage() {
   const user = await requireUser();
-  const current = (await getCurrentOrg(user.id))!;
+  const current = await getCurrentOrg(user.id);
+  if (!current) redirect('/onboarding'); // the page renders alongside the layout, which redirects too
   const [org] = await withUser(db(), user.id, (tx) => tx.select().from(organizations).where(eq(organizations.id, current.id)));
   const canEdit = current.role === 'owner' || current.role === 'admin';
   const plan = effectivePlan(org!.plan, org!.trialEndsAt);
