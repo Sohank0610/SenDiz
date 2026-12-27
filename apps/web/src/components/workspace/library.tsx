@@ -28,14 +28,15 @@ export function Library({ workspaceId, items, canEdit }: { workspaceId: string; 
       {canEdit && (
         <div className="flex items-center gap-2">
           <Button size="sm" disabled={pending} onClick={() => input.current?.click()}><Upload /> Upload</Button>
-          <span className="text-xs text-muted-foreground">Images up to 20 MB, videos up to 1 GB. Every file is virus-scanned and stripped of location data.</span>
-          <input ref={input} type="file" hidden multiple accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" onChange={(e) => start(async () => {
-            for (const f of Array.from(e.target.files ?? [])) {
+          <span className="text-xs text-muted-foreground">Images up to 20 MB, videos up to 1 GB. Every file is checked and stripped of location data.</span>
+          <input ref={input} type="file" hidden multiple accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; start(async () => {
+            setError(null);
+            for (const f of files) {
               const r = await uploadFile(workspaceId, f);
               if (!r.ok) setError(`${f.name}: ${r.error}`);
             }
             router.refresh();
-          })} />
+          }); }} />
         </div>
       )}
       {error && <Alert tone="error">{error}</Alert>}

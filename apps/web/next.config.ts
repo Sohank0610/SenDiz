@@ -12,7 +12,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ['@sendiz/ui', '@sendiz/db', '@sendiz/billing', '@sendiz/adapters', '@sendiz/ai'],
-  serverExternalPackages: ['postgres'],
+  serverExternalPackages: ['postgres', 'sharp'],
   // Always render metadata in <head> (not streamed into <body>) so every crawler and audit sees it.
   htmlLimitedBots: /.*/,
   // Noto fonts for invoice/report PDFs (packages/billing/src/fonts.ts).

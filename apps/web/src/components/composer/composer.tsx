@@ -153,7 +153,7 @@ export function Composer({
     if (!waiting.length) return;
     const t = setInterval(async () => {
       const r = await mediaStatusAction({ workspaceId: workspace.id, ids: waiting });
-      if (!r.ok) return;
+      if (!r.ok || !r.data.some((x) => x.scanStatus !== 'pending')) return; // nothing new: don't trigger autosave
       setMedia((cur) => cur.map((m) => {
         const s = r.data.find((x) => x.id === m.id);
         return s ? { ...m, scanStatus: s.scanStatus, rejectReason: s.rejectReason, previewUrl: s.previewUrl } : m;
@@ -208,13 +208,13 @@ export function Composer({
     return () => window.removeEventListener('keydown', onKey);
   }, [schedule, when, canSchedule]);
 
-  async function addFiles(files: FileList | null) {
-    if (!files) return;
-    for (const file of Array.from(files).slice(0, 10 - media.length)) {
+  async function addFiles(files: File[]) {
+    setMsg(null);
+    for (const file of files.slice(0, 10 - media.length)) {
       const tmp = `tmp-${crypto.randomUUID()}`;
       setMedia((m) => [...m, { id: tmp, name: file.name, mime: file.type, scanStatus: 'uploading' }]);
       const r = await uploadFile(workspace.id, file);
-      setMedia((m) => (r.ok ? m.map((x) => (x.id === tmp ? { ...x, id: r.assetId, scanStatus: 'pending' } : x)) : m.filter((x) => x.id !== tmp)));
+      setMedia((m) => (r.ok ? m.map((x) => (x.id === tmp ? { ...x, id: r.assetId, scanStatus: r.scanStatus, previewUrl: r.previewUrl } : x)) : m.filter((x) => x.id !== tmp)));
       if (!r.ok) setMsg({ tone: 'error', text: `${file.name}: ${r.error}` });
     }
   }
@@ -389,11 +389,11 @@ export function Composer({
                   <button type="button" aria-label={`Remove ${m.name}`} className="absolute left-1 top-1 rounded bg-black/80" onClick={() => setMedia((cur) => cur.filter((x) => x.id !== m.id))}><X className="size-3" /></button>
                 </div>
               ))}
-              <button type="button" onClick={() => fileInput.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addFiles(e.dataTransfer.files); }}
+              <button type="button" onClick={() => fileInput.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addFiles(Array.from(e.dataTransfer.files)); }}
                 className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-xs text-muted-foreground hover:border-primary">
                 <ImagePlus className="size-5" /> Add media
               </button>
-              <input ref={fileInput} type="file" hidden multiple accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" onChange={(e) => void addFiles(e.target.files)} />
+              <input ref={fileInput} type="file" hidden multiple accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(files); }} />
             </div>
             {media.some((m) => m.rejectReason) && <p className="text-xs text-coral">{media.filter((m) => m.rejectReason).map((m) => `${m.name}: ${m.rejectReason}`).join(' · ')}</p>}
           </div>

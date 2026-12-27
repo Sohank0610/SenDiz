@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { ActionError, guard, run } from '@/lib/action';
 import { db } from '@/lib/db';
 import { objectStore } from '@/lib/platform-env';
+import { canProcessInline, processUpload } from '@/lib/process-upload';
 import { limit } from '@/lib/security/rate-limit';
 
 const createSchema = z.object({
@@ -39,7 +40,7 @@ export async function createUploadAction(input: z.input<typeof createSchema>) {
   });
 }
 
-/** Step 2: the browser finished the PUT. Size is verified against storage; the worker then scans. */
+/** Step 2: the browser finished the PUT. Size is verified against storage, then the file is prepared here; the worker handles what is too big. */
 export async function completeUploadAction(input: { workspaceId: string; assetId: string }) {
   return run(async () => {
     const v = z.object({ workspaceId: z.string().uuid(), assetId: z.string().uuid() }).parse(input);
@@ -53,8 +54,27 @@ export async function completeUploadAction(input: { workspaceId: string; assetId
       await db().update(mediaAssets).set({ scanStatus: 'rejected', rejectReason: 'Uploaded size did not match.' }).where(eq(mediaAssets.id, a.id));
       throw new ActionError('The uploaded file size did not match. Upload it again.');
     }
-    await db().update(mediaAssets).set({ uploadedAt: new Date() }).where(eq(mediaAssets.id, a.id));
-    return { scanStatus: 'pending' as const };
+    let ready = false;
+    if (canProcessInline(a.mime, a.bytes)) {
+      try {
+        ready = true;
+        const status = await processUpload(db(), objectStore(), a);
+        await db().update(mediaAssets).set({ uploadedAt: new Date() }).where(eq(mediaAssets.id, a.id));
+        if (status === 'rejected') {
+          const [r] = await db().select({ reason: mediaAssets.rejectReason }).from(mediaAssets).where(eq(mediaAssets.id, a.id));
+          throw new ActionError(r?.reason ?? 'This file could not be used.');
+        }
+      } catch (e) {
+        if (e instanceof ActionError) throw e;
+        console.error('upload left for the worker', (e as Error).message);
+        ready = false;
+      }
+    }
+    if (!ready) {
+      await db().update(mediaAssets).set({ uploadedAt: new Date() }).where(eq(mediaAssets.id, a.id));
+      return { scanStatus: 'pending' as const, previewUrl: null };
+    }
+    return { scanStatus: 'clean' as const, previewUrl: await objectStore().presignGet(a.r2Key, 900) };
   });
 }
 

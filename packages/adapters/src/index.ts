@@ -23,3 +23,4 @@ export * from './preflight';
 export * from './media/storage';
 export * from './media/clamav';
 export * from './media/probe';
+export * from './media/strip';

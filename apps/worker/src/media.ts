@@ -5,7 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { checkUploadedBytes, clamScan, isVideo, probeMp4 } from '@sendiz/adapters';
+import { checkUploadedBytes, clamScan, isVideo, probeMp4, stripMp4Metadata } from '@sendiz/adapters';
 import { mediaAssets } from '@sendiz/db/schema';
 import { eq } from '@sendiz/db/orm';
 import sharp from 'sharp';
@@ -61,7 +61,8 @@ export async function scanAsset(deps: WorkerDeps, assetId: string): Promise<'cle
   } else {
     const probe = check.mime === 'video/webm' ? { durationMs: null, width: null, height: null } : probeMp4(bytes);
     ({ width, height, durationMs } = probe);
-    const stripped = await ffmpegStrip(bytes, check.mime === 'video/webm' ? 'webm' : 'mp4');
+    // Without ffmpeg (a laptop), MP4/MOV metadata is blanked in place instead.
+    const stripped = (await ffmpegStrip(bytes, check.mime === 'video/webm' ? 'webm' : 'mp4')) ?? (check.mime === 'video/webm' ? null : stripMp4Metadata(bytes));
     if (stripped) cleaned = stripped;
     else if (process.env.NODE_ENV === 'production') throw new Error('ffmpeg failed to strip video metadata');
     else deps.log('media.strip_skipped_dev', { assetId });
