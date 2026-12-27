@@ -2,7 +2,8 @@ import { portalApprovals, portalCalendar, portalReports } from '@sendiz/db';
 import { PLANS } from '@sendiz/billing';
 import { organizations } from '@sendiz/db/schema';
 import { eq } from '@sendiz/db/orm';
-import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@sendiz/ui';
+import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Label } from '@sendiz/ui';
+import { PasswordInput } from '@/components/password-input';
 import { formatInTimeZone } from 'date-fns-tz';
 import type { Metadata } from 'next';
 import { db } from '@/lib/db';
@@ -35,7 +36,7 @@ export default async function PortalPage({ params, searchParams }: { params: Pro
             {sp.t && (
               <>
                 <Label htmlFor="pw">Password (if you were given one)</Label>
-                <Input id="pw" name="password" type="password" autoComplete="off" />
+                <PasswordInput id="pw" name="password" autoComplete="off" />
               </>
             )}
             {sp.error && <Alert tone="error">{ERRORS[sp.error] ?? ERRORS.invalid}</Alert>}

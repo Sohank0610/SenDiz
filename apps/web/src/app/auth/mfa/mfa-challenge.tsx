@@ -15,10 +15,7 @@ export function MfaChallenge({ factors, next }: { factors: { id: string; type: s
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const done = () => {
-    router.replace(next);
-    router.refresh();
-  };
+  const done = () => router.replace(next);
 
   async function verifyTotp(e: React.FormEvent) {
     e.preventDefault();
@@ -26,8 +23,10 @@ export function MfaChallenge({ factors, next }: { factors: { id: string; type: s
     setBusy(true);
     setError(null);
     const r = await postJson('/api/auth/mfa/totp/verify', { factorId: totp.id, code });
-    setBusy(false);
-    if (!r.ok) return setError(r.error);
+    if (!r.ok) {
+      setBusy(false);
+      return setError(r.error);
+    }
     done();
   }
 
@@ -36,8 +35,10 @@ export function MfaChallenge({ factors, next }: { factors: { id: string; type: s
     setBusy(true);
     setError(null);
     const r = await runPasskey({ mode: 'request', factorId: passkey.id });
-    setBusy(false);
-    if (!r.ok) return setError(r.error);
+    if (!r.ok) {
+      setBusy(false);
+      return setError(r.error);
+    }
     done();
   }
 

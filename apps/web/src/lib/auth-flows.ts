@@ -62,7 +62,7 @@ function keys(deps: CredentialDeps, email: string, ip: string) {
 }
 
 async function checkLocks(deps: CredentialDeps, ipGuard: LoginGuard, k: { account: string; ip: string }) {
-  return Math.max(await deps.guard.lockedFor(k.account), await ipGuard.lockedFor(k.ip));
+  return Math.max(...(await Promise.all([deps.guard.lockedFor(k.account), ipGuard.lockedFor(k.ip)])));
 }
 
 async function onFailure(

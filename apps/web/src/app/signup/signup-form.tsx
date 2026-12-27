@@ -1,14 +1,16 @@
 'use client';
 import { Alert, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@sendiz/ui';
+import { PasswordInput } from '@/components/password-input';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { Turnstile } from '@/components/turnstile';
 import { postJson } from '@/lib/client-fetch';
+import type { OAuthProvider } from '@/lib/oauth-providers';
 import { OAuthButtons } from '../login/oauth-buttons';
 
-export function SignupForm({ siteKey, nonce }: { siteKey?: string; nonce?: string }) {
+export function SignupForm({ providers, siteKey, nonce }: { providers: OAuthProvider[]; siteKey?: string; nonce?: string }) {
   const t = useTranslations('auth');
   const [form, setForm] = useState({ fullName: '', email: '', password: '', acceptTerms: false, productEmails: false });
   const [token, setToken] = useState<string | undefined>();
@@ -39,10 +41,11 @@ export function SignupForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
     setBusy(true);
     setError(null);
     const r = await postJson('/api/auth/verify', { email: form.email, code });
-    setBusy(false);
-    if (!r.ok) return setError(r.error);
+    if (!r.ok) {
+      setBusy(false);
+      return setError(r.error);
+    }
     router.replace('/onboarding');
-    router.refresh();
   }
 
   return (
@@ -64,10 +67,10 @@ export function SignupForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
           </form>
         ) : (
           <>
-            <OAuthButtons next="/onboarding" />
-            <p className="text-xs text-muted-foreground">
+            <OAuthButtons next="/onboarding" providers={providers} />
+            {providers.length > 0 && <p className="text-xs text-muted-foreground">
               Continuing with Google or Apple means you agree to the <Link className="underline" href="/terms">terms</Link> and <Link className="underline" href="/privacy">privacy policy</Link>.
-            </p>
+            </p>}
             <form onSubmit={submit} className="grid gap-3" noValidate>
               <div className="grid gap-1.5">
                 <Label htmlFor="fullName">Your name</Label>
@@ -79,7 +82,7 @@ export function SignupForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="password">{t('password')}</Label>
-                <Input id="password" type="password" autoComplete="new-password" minLength={10} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                <PasswordInput id="password" autoComplete="new-password" minLength={10} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
                 <p className="text-xs text-muted-foreground">At least 10 characters. We check it against known breaches.</p>
               </div>
               <label className="flex items-start gap-2 text-sm">

@@ -1,5 +1,6 @@
 'use client';
-import { Alert, Button, Input, Label } from '@sendiz/ui';
+import { Alert, Button, Label } from '@sendiz/ui';
+import { PasswordInput } from '@/components/password-input';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { postJson } from '@/lib/client-fetch';
@@ -26,7 +27,7 @@ export function SecurityActions() {
       >
         <div className="grid gap-1.5">
           <Label htmlFor="new-password">New password</Label>
-          <Input id="new-password" type="password" autoComplete="new-password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput id="new-password" autoComplete="new-password" minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />
           <p className="text-xs text-muted-foreground">At least 10 characters, checked against known breaches.</p>
         </div>
         <Button type="submit" disabled={busy || password.length < 10} className="justify-self-start">Set password</Button>

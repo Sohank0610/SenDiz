@@ -10,9 +10,13 @@ export interface SessionUser {
 }
 
 /** Verified user (supabase.auth.getUser re-validates the JWT with Supabase Auth). */
-export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+const getAuthUser = cache(async () => {
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.auth.getUser();
+  return supabase.auth.getUser();
+});
+
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+  const { data, error } = await getAuthUser();
   if (error || !data.user) return null;
   return {
     id: data.user.id,
@@ -34,18 +38,15 @@ export interface MfaState {
 }
 
 export const getMfaState = cache(async (): Promise<MfaState> => {
-  const supabase = await supabaseServer();
-  const [{ data: aal }, { data: factors }] = await Promise.all([
-    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-    supabase.auth.mfa.listFactors(),
-  ]);
-  return {
-    currentLevel: (aal?.currentLevel as MfaState['currentLevel']) ?? null,
-    nextLevel: (aal?.nextLevel as MfaState['nextLevel']) ?? null,
-    verifiedFactors: (factors?.all ?? [])
-      .filter((f) => f.status === 'verified')
-      .map((f) => ({ id: f.id, type: f.factor_type, friendlyName: f.friendly_name ?? null })),
-  };
+  const { data, error } = await getAuthUser();
+  if (error || !data.user) return { currentLevel: null, nextLevel: null, verifiedFactors: [] };
+  // The level comes from the signed token, the factors from the user record already loaded.
+  const { data: token } = await (await supabaseServer()).auth.getClaims();
+  const currentLevel = token?.claims.sub === data.user.id ? ((token.claims.aal as MfaState['currentLevel']) ?? null) : null;
+  const verifiedFactors = (data.user.factors ?? [])
+    .filter((f) => f.status === 'verified')
+    .map((f) => ({ id: f.id, type: f.factor_type, friendlyName: f.friendly_name ?? null }));
+  return { currentLevel, nextLevel: verifiedFactors.length ? 'aal2' : currentLevel, verifiedFactors };
 });
 
 /**

@@ -105,8 +105,10 @@ export async function middleware(req: NextRequest) {
         },
       },
     });
-    const { data } = await supabase.auth.getUser();
-    userId = data.user?.id ?? null;
+    // Checks the token's signature locally (and refreshes an expired session) instead of asking
+    // Supabase on every request; pages and actions still re-validate with getUser().
+    const { data } = await supabase.auth.getClaims();
+    userId = data?.claims.sub ?? null;
   }
 
   if (!userId && PROTECTED.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {

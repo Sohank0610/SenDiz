@@ -1,25 +1,33 @@
 'use client';
-import { Button } from '@sendiz/ui';
+import { Alert, Button } from '@sendiz/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import type { OAuthProvider } from '@/lib/oauth-providers';
 import { supabaseBrowser } from '@/lib/supabase/browser';
 
-export function OAuthButtons({ next }: { next?: string }) {
+export function OAuthButtons({ next, providers }: { next?: string; providers: OAuthProvider[] }) {
   const t = useTranslations('auth');
-  const [busy, setBusy] = useState<string | null>(null);
-  const go = async (provider: 'google' | 'apple') => {
-    setBusy(provider);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (providers.length === 0) return null;
+  const go = async (provider: OAuthProvider) => {
+    setBusy(true);
+    setFailed(false);
     const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next ?? '/app')}`;
-    await supabaseBrowser().auth.signInWithOAuth({ provider, options: { redirectTo } });
+    const { error } = await supabaseBrowser().auth.signInWithOAuth({ provider, options: { redirectTo } });
+    if (error) {
+      setBusy(false);
+      setFailed(true);
+    }
   };
   return (
     <div className="grid gap-2">
-      <Button type="button" variant="outline" disabled={busy !== null} onClick={() => go('google')}>
-        {t('google')}
-      </Button>
-      <Button type="button" variant="outline" disabled={busy !== null} onClick={() => go('apple')}>
-        {t('apple')}
-      </Button>
+      {providers.map((p) => (
+        <Button key={p} type="button" variant="outline" disabled={busy} onClick={() => go(p)}>
+          {t(p)}
+        </Button>
+      ))}
+      {failed && <Alert tone="error">Sign-in with that provider failed. Please try again.</Alert>}
     </div>
   );
 }

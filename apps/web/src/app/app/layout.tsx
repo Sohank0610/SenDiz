@@ -6,6 +6,7 @@ import { db } from '@/lib/db';
 import { redirect } from 'next/navigation';
 import { getMfaState, mfaRedirectFor, requireUser } from '@/lib/auth';
 import { getCurrentOrg, listMyOrgs, listMyWorkspaces } from '@/lib/tenancy';
+import { FullPageRedirect } from '@/components/app/full-page-redirect';
 import { AppShell } from '@/components/app/app-shell';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const pathname = (await headers()).get('x-pathname') ?? '/app';
   const target = mfaRedirectFor(privileged, await getMfaState());
   if (target && !pathname.startsWith('/app/settings/security')) {
-    redirect(target === '/auth/mfa' ? `/auth/mfa?next=${encodeURIComponent(pathname)}` : target);
+    if (target === '/auth/mfa') redirect(`/auth/mfa?next=${encodeURIComponent(pathname)}`);
+    return <FullPageRedirect to={target} />;
   }
 
   const [{ n: unread } = { n: 0 }] = await withUser(db(), user.id, (tx) =>

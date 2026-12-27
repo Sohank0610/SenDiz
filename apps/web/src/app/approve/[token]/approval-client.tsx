@@ -1,5 +1,6 @@
 'use client';
-import { Alert, Badge, Button, Card, Input, Label } from '@sendiz/ui';
+import { Alert, Badge, Button, Card, Label } from '@sendiz/ui';
+import { PasswordInput } from '@/components/password-input';
 import { Check, Lock, MessageSquare } from 'lucide-react';
 import Image from 'next/image';
 import { useState, useTransition } from 'react';
@@ -35,7 +36,7 @@ export function ApprovalClient({ token, initial, needsPassword, preview = false 
             <div className="flex items-center gap-2"><Lock className="size-4 text-primary" /><h1 className="text-sm">Password needed</h1></div>
             <p className="text-sm text-muted-foreground">The sender protected these posts with a password. It was shared with you separately.</p>
             <Label htmlFor="pw">Password</Label>
-            <Input id="pw" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
+            <PasswordInput id="pw" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
             {error && <Alert tone="error">{error}</Alert>}
             <Button type="submit" disabled={pending}>Open posts</Button>
           </form>
