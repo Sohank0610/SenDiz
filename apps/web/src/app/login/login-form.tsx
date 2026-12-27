@@ -26,7 +26,7 @@ export function LoginForm({ siteKey, nonce, next, oauthError }: { siteKey?: stri
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (siteKey && mode !== 'verify' && !token) return setError('Still checking that you are human. Wait a moment, then try again.');
+    if (siteKey && mode !== 'verify' && !token) return setError('Finish the human check first: tick the box if you see one, then try again.');
     setBusy(true);
     setError(null);
     const r =

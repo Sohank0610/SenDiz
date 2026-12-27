@@ -24,7 +24,7 @@ export function SignupForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
     e.preventDefault();
     if (form.password.length < 10) return setError('Use at least 10 characters for your password.');
     if (!form.acceptTerms) return setError('Please accept the terms and privacy policy.');
-    if (siteKey && !token) return setError('Still checking that you are human. Wait a moment, then try again.');
+    if (siteKey && !token) return setError('Finish the human check first: tick the box if you see one, then try again.');
     setBusy(true);
     setError(null);
     const r = await postJson('/api/auth/signup', { ...form, turnstileToken: token });
