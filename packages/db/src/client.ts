@@ -12,6 +12,13 @@ export type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
 let cached: DB | undefined;
 
 /**
+ * On the shared (transaction) pooler, queries sent back to back on one connection outside a
+ * transaction hang. So: one query at a time per connection, and no type lookup, which postgres-js
+ * would otherwise send together with a new connection's first query (Drizzle parses arrays itself).
+ */
+export const POOL_OPTIONS = { max: 5, prepare: false, idle_timeout: 20, max_pipeline: 1, fetch_types: false };
+
+/**
  * Supabase's pooler on port 5432 gives every client its own connection (15 in total on the free
  * plan), which a few serverless instances use up. Port 6543 shares them per transaction. That is
  * safe here: no prepared statements, and `withUser()` sets its role and claims inside a transaction.
@@ -35,7 +42,7 @@ export function sharedPoolUrl(url: string): string {
 export function getDb(url = process.env.DATABASE_URL): DB {
   if (cached) return cached;
   if (!url) throw new Error('DATABASE_URL is not set');
-  const client = postgres(sharedPoolUrl(url), { max: 5, prepare: false, idle_timeout: 20 });
+  const client = postgres(sharedPoolUrl(url), POOL_OPTIONS);
   cached = drizzle(client, { schema }) as unknown as DB;
   allowDateParams(client);
   return cached;
