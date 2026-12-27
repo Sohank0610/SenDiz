@@ -1,6 +1,7 @@
 'use client';
 import { Alert, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@sendiz/ui';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { Turnstile } from '@/components/turnstile';
@@ -13,6 +14,9 @@ export function SignupForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
   const [token, setToken] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [code, setCode] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const onToken = useCallback((v: string | undefined) => setToken(v), []);
 
@@ -20,12 +24,25 @@ export function SignupForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
     e.preventDefault();
     if (form.password.length < 10) return setError('Use at least 10 characters for your password.');
     if (!form.acceptTerms) return setError('Please accept the terms and privacy policy.');
+    if (siteKey && !token) return setError('Still checking that you are human. Wait a moment, then try again.');
     setBusy(true);
     setError(null);
     const r = await postJson('/api/auth/signup', { ...form, turnstileToken: token });
     setBusy(false);
+    setAttempt((n) => n + 1);
     if (!r.ok) return setError(r.error);
     setDone(true);
+  }
+
+  async function confirm(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const r = await postJson('/api/auth/verify', { email: form.email, code });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    router.replace('/onboarding');
+    router.refresh();
   }
 
   return (
@@ -36,7 +53,15 @@ export function SignupForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
       </CardHeader>
       <CardContent className="grid gap-4">
         {done ? (
-          <Alert tone="success">Check your inbox to confirm your email, then sign in.</Alert>
+          <form onSubmit={confirm} className="grid gap-3" noValidate>
+            <Alert tone="success">{t('codeSent', { email: form.email })}</Alert>
+            <div className="grid gap-1.5">
+              <Label htmlFor="code">{t('code')}</Label>
+              <Input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+            </div>
+            {error && <Alert tone="error">{error}</Alert>}
+            <Button type="submit" disabled={busy}>{t('verifyCode')}</Button>
+          </form>
         ) : (
           <>
             <OAuthButtons next="/onboarding" />
@@ -67,7 +92,7 @@ export function SignupForm({ siteKey, nonce }: { siteKey?: string; nonce?: strin
                 <input type="checkbox" className="mt-1" checked={form.productEmails} onChange={(e) => setForm({ ...form, productEmails: e.target.checked })} />
                 <span>Send me tips and onboarding emails (optional).</span>
               </label>
-              <Turnstile siteKey={siteKey} nonce={nonce} onToken={onToken} />
+              <Turnstile siteKey={siteKey} nonce={nonce} onToken={onToken} attempt={attempt} />
               {error && <Alert tone="error">{error}</Alert>}
               <Button type="submit" disabled={busy}>{t('signUp')}</Button>
             </form>

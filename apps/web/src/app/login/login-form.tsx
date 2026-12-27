@@ -20,11 +20,13 @@ export function LoginForm({ siteKey, nonce, next, oauthError }: { siteKey?: stri
   const [token, setToken] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(oauthError ? 'Sign-in with that provider failed. Please try again.' : null);
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const onToken = useCallback((v: string | undefined) => setToken(v), []);
   const dest = next && next.startsWith('/') && !next.startsWith('//') ? next : '/app';
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (siteKey && mode !== 'verify' && !token) return setError('Still checking that you are human. Wait a moment, then try again.');
     setBusy(true);
     setError(null);
     const r =
@@ -34,7 +36,14 @@ export function LoginForm({ siteKey, nonce, next, oauthError }: { siteKey?: stri
           ? await postJson('/api/auth/verify', { email, code })
           : await postJson('/api/auth/login', { email, password, turnstileToken: token });
     setBusy(false);
-    if (!r.ok) return setError(r.error);
+    if (mode !== 'verify') setAttempt((n) => n + 1);
+    if (!r.ok) {
+      if ('data' in r && (r.data as { needsCode?: boolean }).needsCode) {
+        setCode('');
+        setMode('verify');
+      }
+      return setError(r.error);
+    }
     if (mode === 'code') return setMode('verify');
     router.replace(dest);
     router.refresh();
@@ -67,7 +76,7 @@ export function LoginForm({ siteKey, nonce, next, oauthError }: { siteKey?: stri
               <Input id="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6,8}" maxLength={8} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
             </div>
           )}
-          {mode !== 'verify' && <Turnstile siteKey={siteKey} nonce={nonce} onToken={onToken} />}
+          {mode !== 'verify' && <Turnstile siteKey={siteKey} nonce={nonce} onToken={onToken} attempt={attempt} />}
           {error && <Alert tone="error">{error}</Alert>}
           <Button type="submit" disabled={busy}>
             {mode === 'code' ? t('sendCode') : mode === 'verify' ? t('verifyCode') : t('signIn')}

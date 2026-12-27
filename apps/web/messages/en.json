@@ -5,7 +5,7 @@
     "signUp": "Create account",
     "email": "Email",
     "password": "Password",
-    "code": "6-digit code",
+    "code": "Code from the email",
     "sendCode": "Email me a code",
     "verifyCode": "Verify code",
     "usePassword": "Use a password instead",

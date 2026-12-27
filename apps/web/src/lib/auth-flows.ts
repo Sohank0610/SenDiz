@@ -22,7 +22,7 @@ export const otpVerifySchema = z.object({
 
 export type FlowResult =
   | { status: 200; body: { ok: true; userId: string } }
-  | { status: 400 | 401 | 403; body: { error: string } }
+  | { status: 400 | 401 | 403; body: { error: string; needsCode?: true } }
   | { status: 429; body: { error: string; retryAfter: number }; retryAfter: number };
 
 export interface CredentialDeps {
@@ -33,10 +33,21 @@ export interface CredentialDeps {
 }
 
 export interface PasswordDeps extends CredentialDeps {
-  signIn(email: string, password: string): Promise<{ userId: string } | null>;
+  /** `unconfirmed`: the password was right, but the email address is not confirmed yet. */
+  signIn(email: string, password: string): Promise<{ userId: string } | { unconfirmed: true } | null>;
 }
 export interface OtpVerifyDeps extends CredentialDeps {
   verify(email: string, code: string): Promise<{ userId: string } | null>;
+}
+
+/**
+ * What to tell the user when the sign-in email could not be sent. 422 depends on the account's
+ * state, so it stays silent (no user enumeration).
+ */
+export function otpSendError(error: { status?: number } | null): { status: 429 | 502; error: string } | null {
+  if (!error || error.status === 422) return null;
+  if (error.status === 429) return { status: 429, error: 'Too many codes requested. Try again later.' };
+  return { status: 502, error: 'We could not send the email. Please try again in a few minutes.' };
 }
 
 const locked = (retryAfter: number): FlowResult => ({
@@ -92,6 +103,9 @@ export async function passwordLogin(
   const res = await deps.signIn(email, password);
   const meta = { method: 'password', emailHash: deps.hash(email) };
   if (!res) return onFailure(deps, ipGuard, k, meta);
+  if ('unconfirmed' in res) {
+    return { status: 403, body: { error: 'Confirm your email first: enter the code we sent you.', needsCode: true } };
+  }
   await Promise.all([deps.guard.succeed(k.account), ipGuard.succeed(k.ip)]);
   await deps.audit('auth.login', meta, res.userId);
   return { status: 200, body: { ok: true, userId: res.userId } };

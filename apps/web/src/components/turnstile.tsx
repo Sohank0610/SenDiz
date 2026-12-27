@@ -13,8 +13,11 @@ declare global {
 
 const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
-/** Cloudflare Turnstile widget. Renders nothing when no site key is configured (local dev). */
-export function Turnstile({ siteKey, nonce, onToken }: { siteKey?: string; nonce?: string; onToken: (t: string | undefined) => void }) {
+/**
+ * Cloudflare Turnstile widget. Renders nothing when no site key is configured (local dev).
+ * Tokens are single use: change `attempt` after every submit to get a fresh one.
+ */
+export function Turnstile({ siteKey, nonce, onToken, attempt = 0 }: { attempt?: number; siteKey?: string; nonce?: string; onToken: (t: string | undefined) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!siteKey || !ref.current) return;
@@ -41,9 +44,10 @@ export function Turnstile({ siteKey, nonce, onToken }: { siteKey?: string; nonce
       s.addEventListener('load', mount, { once: true });
     }
     return () => {
+      onToken(undefined);
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
     };
-  }, [siteKey, nonce, onToken]);
+  }, [siteKey, nonce, onToken, attempt]);
   if (!siteKey) return null;
   return <div ref={ref} className="min-h-[1px]" />;
 }

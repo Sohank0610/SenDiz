@@ -1,12 +1,12 @@
 import { getDb, recordConsent, writeAudit } from '@sendiz/db';
 import { z } from 'zod';
 import { emailSchema } from '@/lib/auth-flows';
+import { sendLoginCode } from '@/lib/login-code';
 import { checkPassword } from '@/lib/security/password';
 import { limit, tooManyRequests } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { verifyTurnstile } from '@/lib/security/turnstile';
 import { rejectCrossOrigin, sha } from '@/lib/server-auth';
-import { supabaseServer } from '@/lib/supabase/server';
 
 const schema = z.object({
   email: emailSchema,
@@ -36,26 +36,17 @@ export async function POST(req: Request) {
   const pw = await checkPassword(parsed.data.password);
   if (!pw.ok) return Response.json({ error: pw.error }, { status: 400 });
 
-  const supabase = await supabaseServer();
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      data: { full_name: parsed.data.fullName },
-      emailRedirectTo: `${process.env.APP_URL}/auth/callback?next=/onboarding`,
-    },
-  });
-  if (error) console.error('signup failed', error.message);
-  if (data.user) {
-    await writeAudit(getDb(), { action: 'auth.signup', actorUserId: data.user.id, meta: { method: 'password' }, ip });
-    // Supabase returns a placeholder user (no identities) for an email that already exists.
-    if (data.user.identities?.length) {
-      const subject = { subjectType: 'user' as const, subjectId: data.user.id, source: 'signup', ip };
-      await recordConsent(getDb(), { ...subject, purpose: 'terms', granted: true });
-      await recordConsent(getDb(), { ...subject, purpose: 'privacy', granted: true });
-      await recordConsent(getDb(), { ...subject, purpose: 'product_emails', granted: parsed.data.productEmails ?? false });
-    }
+  const { userId, failed } = await sendLoginCode({ type: 'signup', email: parsed.data.email, password: parsed.data.password, fullName: parsed.data.fullName });
+  // No userId means the email already has a confirmed account: nothing is written for it.
+  if (userId) {
+    await writeAudit(getDb(), { action: 'auth.signup', actorUserId: userId, meta: { method: 'password' }, ip });
+    const subject = { subjectType: 'user' as const, subjectId: userId, source: 'signup', ip };
+    await recordConsent(getDb(), { ...subject, purpose: 'terms', granted: true });
+    await recordConsent(getDb(), { ...subject, purpose: 'privacy', granted: true });
+    await recordConsent(getDb(), { ...subject, purpose: 'product_emails', granted: parsed.data.productEmails ?? false });
   }
-  // Same answer for new and existing emails (no enumeration); Supabase sends the confirmation.
+  if (failed?.status === 429) return tooManyRequests(60);
+  if (failed) return Response.json({ error: failed.error }, { status: failed.status });
+  // Same answer for new and existing emails (no enumeration).
   return Response.json({ ok: true, confirm: true });
 }

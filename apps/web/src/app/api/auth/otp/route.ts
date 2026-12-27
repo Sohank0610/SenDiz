@@ -1,9 +1,9 @@
 import { otpRequestSchema } from '@/lib/auth-flows';
+import { sendLoginCode } from '@/lib/login-code';
 import { limit, tooManyRequests } from '@/lib/security/rate-limit';
 import { clientIp } from '@/lib/security/request';
 import { verifyTurnstile } from '@/lib/security/turnstile';
 import { rejectCrossOrigin, sha } from '@/lib/server-auth';
-import { supabaseServer } from '@/lib/supabase/server';
 
 /** Send a 6-digit sign-in code by email (creates the account on first use). */
 export async function POST(req: Request) {
@@ -23,9 +23,9 @@ export async function POST(req: Request) {
   if (!(await verifyTurnstile(turnstileToken, ip))) {
     return Response.json({ error: 'Please complete the human check and try again.' }, { status: 403 });
   }
-  const supabase = await supabaseServer();
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
   // Same response whether or not the account exists (no user enumeration).
-  if (error && error.status !== 422) console.error('otp send failed', error.message);
+  const { failed } = await sendLoginCode({ type: 'magiclink', email });
+  if (failed?.status === 429) return tooManyRequests(60);
+  if (failed) return Response.json({ error: failed.error }, { status: failed.status });
   return Response.json({ ok: true });
 }
