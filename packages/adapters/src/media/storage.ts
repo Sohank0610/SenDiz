@@ -18,7 +18,15 @@ const MAX_SIGNED_TTL = 15 * 60;
 export class R2Store implements ObjectStore {
   private s3: S3Client;
   constructor(private bucket: string, accountId: string, accessKeyId: string, secretAccessKey: string) {
-    this.s3 = new S3Client({ region: 'auto', endpoint: `https://${accountId}.r2.cloudflarestorage.com`, credentials: { accessKeyId, secretAccessKey } });
+    this.s3 = new S3Client({
+      region: 'auto',
+      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+      credentials: { accessKeyId, secretAccessKey },
+      // Bucket in the path, not the hostname: the web app's CSP allows exactly this host.
+      forcePathStyle: true,
+      // Presigned PUTs are signed before the file is known; a checksum here would be of an empty body.
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+    });
   }
   static fromEnv(env = process.env): R2Store {
     const { R2_BUCKET, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = env;
