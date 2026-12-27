@@ -25,7 +25,8 @@ function toAdapterError(e: unknown): AdapterError {
     return new AdapterError('auth', 'TOKEN_INVALID', 'Bluesky rejected the session. Reconnect with a new App Password.', undefined, status);
   }
   if (status === 429) return new AdapterError('rate_limited', 'RATE_LIMITED', 'Bluesky rate limit reached', Number(err.headers?.['retry-after']) || 60, status);
-  if (status >= 500 || status === 0) return new AdapterError('transient', `HTTP_${status || 'NETWORK'}`, `Bluesky is temporarily unavailable: ${err.message ?? ''}`, undefined, status);
+  // The Bluesky library reports a failed connection as status 1 ("Unknown").
+  if (status >= 500 || status < 100) return new AdapterError('transient', `HTTP_${status < 100 ? 'NETWORK' : status}`, `Bluesky is temporarily unavailable: ${err.message ?? ''}`, undefined, status);
   return new AdapterError('permanent', err.error ?? `HTTP_${status}`, `Bluesky rejected the post: ${err.message ?? ''}`, undefined, status);
 }
 

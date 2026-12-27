@@ -18,21 +18,28 @@ async function shrinkPhoto(file: File): Promise<File> {
   try {
     const size = fitWithin(bmp.width, bmp.height);
     if (file.type === 'image/jpeg' && file.size <= TARGET_BYTES && size.w === bmp.width) return file;
-    const draw = (w: number, h: number) => {
+    const draw = (w: number, h: number, onWhite = true) => {
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
       const ctx = c.getContext('2d', { willReadFrequently: file.type !== 'image/jpeg' })!;
       ctx.imageSmoothingQuality = 'high';
+      if (onWhite) {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+      }
       ctx.drawImage(bmp, 0, 0, w, h);
       return { c, ctx };
     };
-    let { c, ctx } = draw(size.w, size.h);
+    let { c, ctx } = draw(size.w, size.h, file.type === 'image/jpeg');
     if (file.type !== 'image/jpeg') {
-      // Keep transparency: only fully opaque pictures become JPG.
       const px = ctx.getImageData(0, 0, size.w, size.h).data;
-      for (let i = 3; i < px.length; i += 4) if (px[i]! < 255) return file;
+      let clear = false;
+      for (let i = 3; i < px.length && !clear; i += 4) clear = px[i]! < 255;
+      // Small pictures keep their transparency; large ones go on white, as the networks do anyway.
+      if (clear && file.size <= TARGET_BYTES) return file;
     }
+    if (file.type !== 'image/jpeg') ({ c, ctx } = draw(size.w, size.h));
     let best: Blob | null = null;
     for (const [quality, scale] of [[0.88, 1], [0.8, 1], [0.72, 1], [0.72, 0.75], [0.7, 0.55]] as const) {
       if (scale < 1) ({ c, ctx } = draw(Math.round(size.w * scale), Math.round(size.h * scale)));

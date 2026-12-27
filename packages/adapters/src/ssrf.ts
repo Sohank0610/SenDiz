@@ -6,7 +6,7 @@
  */
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { request as httpsRequest } from 'node:https';
-import { BlockList, isIP } from 'node:net';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
 
 export class SsrfError extends Error {
   constructor(message: string) {
@@ -63,6 +63,15 @@ export type Requester = (
   init: { method: string; headers: Record<string, string>; body?: string | Buffer; maxBytes: number; timeoutMs: number },
 ) => Promise<SafeResponse>;
 
+/**
+ * Always answers with the vetted address, so there is no second DNS lookup. Node asks for a list
+ * (`all: true`) when it may try several addresses, and for a single one otherwise.
+ */
+export const pinnedLookup = (ip: string): LookupFunction => (_host, options, cb) => {
+  if (options.all) (cb as unknown as (e: null, list: { address: string; family: number }[]) => void)(null, [{ address: ip, family: isIP(ip) }]);
+  else cb(null, ip, isIP(ip));
+};
+
 export const httpsRequester: Requester = (url, ip, init) =>
   new Promise((resolve, reject) => {
     const req = httpsRequest(
@@ -72,8 +81,8 @@ export const httpsRequester: Requester = (url, ip, init) =>
         port: 443,
         path: `${url.pathname}${url.search}`,
         method: init.method,
-        headers: { 'User-Agent': 'SenDiz/1.0 (+https://sendiz.app)', ...init.headers },
-        lookup: (_h, _o, cb) => cb(null, ip, isIP(ip)), // pinned: no second DNS lookup
+        headers: { 'User-Agent': 'SenDiz/1.0 (+https://sendiz.app)', ...init.headers, ...(init.body ? { 'Content-Length': String(Buffer.byteLength(init.body)) } : {}) },
+        lookup: pinnedLookup(ip),
         timeout: init.timeoutMs,
       },
       (res) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { assertSafeUrl, isBlockedIp, safeFetch, SsrfError, type Requester } from '../src/ssrf';
+import { createServer, connect } from 'node:net';
+import { assertSafeUrl, isBlockedIp, pinnedLookup, safeFetch, SsrfError, type Requester } from '../src/ssrf';
 
 const publicResolver = async () => ['93.184.216.34'];
 
@@ -21,6 +22,19 @@ describe('SSRF guard (B9)', () => {
     'ftp://example.com/x',
   ])('rejects %s', async (url) => {
     await expect(assertSafeUrl(url, publicResolver)).rejects.toBeInstanceOf(SsrfError);
+  });
+
+  it.each([true, false])('the pinned address works with a real socket (several addresses allowed: %s)', async (autoSelectFamily) => {
+    const server = createServer((s) => s.end());
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    const { port } = server.address() as { port: number };
+    const remote = await new Promise<string | undefined>((resolve, reject) => {
+      const s = connect({ host: 'pinned.example', port, lookup: pinnedLookup('127.0.0.1'), autoSelectFamily });
+      s.on('connect', () => { resolve(s.remoteAddress); s.destroy(); });
+      s.on('error', reject);
+    });
+    server.close();
+    expect(remote).toBe('127.0.0.1');
   });
 
   it('rejects a public-looking hostname that resolves to a private address', async () => {
