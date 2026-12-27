@@ -32,3 +32,35 @@ export function stripMp4Metadata(input: Uint8Array): Uint8Array<ArrayBuffer> | n
   };
   return walk(0, buf.byteLength, false) && sawMovie ? buf : null;
 }
+
+/**
+ * Checks a stored MP4/MOV by reading only its box headers and movie index, not the picture data.
+ * `clean` is true when there is nothing for stripMp4Metadata to remove. Null if not parseable.
+ */
+export async function inspectMp4(read: (from: number, length: number) => Promise<Uint8Array>, total: number): Promise<{ clean: boolean; index: Uint8Array } | null> {
+  let index: Uint8Array | null = null;
+  let clean = true;
+  let p = 0;
+  for (let i = 0; p + 8 <= total; i++) {
+    if (i >= 64) return null;
+    const head = await read(p, Math.min(16, total - p));
+    const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+    const type = String.fromCharCode(...head.subarray(4, 8));
+    let size = view.getUint32(0);
+    if (size === 1) {
+      if (head.length < 16) return null;
+      size = Number(view.getBigUint64(8));
+    } else if (size === 0) size = total - p;
+    if (size < 8 || p + size > total) return null;
+    if (type === 'udta' || type === 'meta') clean = false;
+    if (type === 'moov') {
+      if (size > 32 * 1024 * 1024) return null;
+      index = await read(p, size);
+      const stripped = stripMp4Metadata(index);
+      if (!stripped) return null;
+      if (stripped.some((b, k) => b !== index![k])) clean = false;
+    }
+    p += size;
+  }
+  return index ? { clean, index } : null;
+}

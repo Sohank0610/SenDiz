@@ -8,6 +8,8 @@ export interface ObjectStore {
   /** Short-lived read URL (spec B9: signed URLs <= 15 minutes). */
   presignGet(key: string, ttlSec?: number): Promise<string>;
   get(key: string): Promise<Uint8Array<ArrayBuffer>>;
+  /** Part of an object, without downloading the rest. */
+  getRange(key: string, from: number, length: number): Promise<Uint8Array<ArrayBuffer>>;
   head(key: string): Promise<{ bytes: number } | null>;
   put(key: string, body: Uint8Array, mime: string): Promise<void>;
   delete(key: string): Promise<void>;
@@ -45,6 +47,10 @@ export class R2Store implements ObjectStore {
     const r = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
     return new Uint8Array(await r.Body!.transformToByteArray());
   }
+  async getRange(key: string, from: number, length: number) {
+    const r = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: `bytes=${from}-${from + length - 1}` }));
+    return new Uint8Array(await r.Body!.transformToByteArray());
+  }
   async head(key: string) {
     try {
       const r = await this.s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
@@ -74,6 +80,9 @@ export class MemoryStore implements ObjectStore {
     const o = this.objects.get(key);
     if (!o) throw new Error(`No object ${key}`);
     return o.body;
+  }
+  async getRange(key: string, from: number, length: number) {
+    return (await this.get(key)).slice(from, from + length);
   }
   async head(key: string) {
     const o = this.objects.get(key);

@@ -5,7 +5,7 @@ import { CalendarClock, ImagePlus, Loader2, Repeat2, RotateCcw, Send, Sparkles, 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import type { ComposerChannel, ComposerPost } from '@/lib/composer-data';
-import { uploadFile } from '@/lib/upload-client';
+import { uploadAll, uploadFile } from '@/lib/upload-client';
 import { mediaStatusAction } from '@/server/media';
 import { deletePostAction, nextFreeSlotAction, repostAction, retryTargetAction, savePostAction, schedulePostAction } from '@/server/posts';
 import type { LanguageCode } from '@sendiz/ai/languages';
@@ -29,6 +29,7 @@ interface Media {
   scanStatus: 'pending' | 'clean' | 'infected' | 'rejected' | 'uploading';
   rejectReason?: string | null;
   previewUrl?: string | null;
+  progress?: number;
 }
 
 type Issues = { channelId: string; channelName: string; issues: { code: string; message: string }[] }[];
@@ -210,13 +211,17 @@ export function Composer({
 
   async function addFiles(files: File[]) {
     setMsg(null);
-    for (const file of files.slice(0, 10 - media.length)) {
-      const tmp = `tmp-${crypto.randomUUID()}`;
-      setMedia((m) => [...m, { id: tmp, name: file.name, mime: file.type, scanStatus: 'uploading' }]);
-      const r = await uploadFile(workspace.id, file);
-      setMedia((m) => (r.ok ? m.map((x) => (x.id === tmp ? { ...x, id: r.assetId, scanStatus: r.scanStatus, previewUrl: r.previewUrl } : x)) : m.filter((x) => x.id !== tmp)));
-      if (!r.ok) setMsg({ tone: 'error', text: `${file.name}: ${r.error}` });
-    }
+    // Show everything at once, with the picture from this device, then upload in parallel.
+    const items = files.slice(0, 10 - media.length).map((file) => ({ file, tmp: `tmp-${crypto.randomUUID()}`, local: file.type.startsWith('image/') ? URL.createObjectURL(file) : null }));
+    setMedia((m) => [...m, ...items.map(({ file, tmp, local }) => ({ id: tmp, name: file.name, mime: file.type, scanStatus: 'uploading' as const, previewUrl: local, progress: 0 }))]);
+    await uploadAll(items, async ({ file, tmp, local }) => {
+      const r = await uploadFile(workspace.id, file, (progress) => setMedia((m) => m.map((x) => (x.id === tmp ? { ...x, progress } : x))));
+      setMedia((m) => (r.ok ? m.map((x) => (x.id === tmp ? { ...x, id: r.assetId, scanStatus: r.scanStatus, previewUrl: local ?? r.previewUrl } : x)) : m.filter((x) => x.id !== tmp)));
+      if (!r.ok) {
+        if (local) URL.revokeObjectURL(local);
+        setMsg({ tone: 'error', text: `${file.name}: ${r.error}` });
+      }
+    });
   }
 
   const setOv = (id: string, patch: Partial<Override>) => setOverrides((o) => ({ ...o, [id]: { ...o[id], ...patch } }));
@@ -382,8 +387,9 @@ export function Composer({
                     // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL
                     <img src={m.previewUrl} alt={m.name} className="h-full w-full object-cover" />
                   ) : (
-                    <span className="p-1 text-center">{m.scanStatus === 'uploading' ? 'Uploading…' : m.scanStatus === 'pending' ? 'Checking…' : m.scanStatus === 'clean' ? m.name : 'Blocked'}</span>
+                    <span className="p-1 text-center">{m.scanStatus === 'uploading' ? `Uploading ${m.progress ?? 0}%` : m.scanStatus === 'pending' ? 'Checking…' : m.scanStatus === 'clean' ? m.name : 'Blocked'}</span>
                   )}
+                  {m.scanStatus === 'uploading' && m.previewUrl && <span className="absolute inset-x-0 bottom-0 bg-black/80 text-center text-white">{m.progress ?? 0}%</span>}
                   {(m.scanStatus === 'uploading' || m.scanStatus === 'pending') && <Loader2 className="absolute right-1 top-1 size-3 animate-spin" />}
                   {(m.scanStatus === 'infected' || m.scanStatus === 'rejected') && <span className="absolute inset-x-0 bottom-0 bg-coral px-1 text-white" title={m.rejectReason ?? ''}>Blocked</span>}
                   <button type="button" aria-label={`Remove ${m.name}`} className="absolute left-1 top-1 rounded bg-black/80" onClick={() => setMedia((cur) => cur.filter((x) => x.id !== m.id))}><X className="size-3" /></button>

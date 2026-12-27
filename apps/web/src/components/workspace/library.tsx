@@ -3,7 +3,7 @@ import { Alert, Badge, Button, EmptyState } from '@sendiz/ui';
 import { Images, Trash2, Upload } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
-import { uploadFile } from '@/lib/upload-client';
+import { uploadAll, uploadFile } from '@/lib/upload-client';
 import { deleteMediaAction } from '@/server/media';
 
 interface Item {
@@ -22,19 +22,24 @@ export function Library({ workspaceId, items, canEdit }: { workspaceId: string; 
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Record<number, number>>({});
+  const parts = Object.values(progress);
   const [pending, start] = useTransition();
   return (
     <div className="grid gap-4">
       {canEdit && (
         <div className="flex items-center gap-2">
-          <Button size="sm" disabled={pending} onClick={() => input.current?.click()}><Upload /> Upload</Button>
+          <Button size="sm" disabled={pending} onClick={() => input.current?.click()}><Upload /> {parts.length ? `Uploading ${Math.round(parts.reduce((a, b) => a + b, 0) / parts.length)}%` : 'Upload'}</Button>
           <span className="text-xs text-muted-foreground">Images up to 20 MB, videos up to 1 GB. Every file is checked and stripped of location data.</span>
           <input ref={input} type="file" hidden multiple accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; start(async () => {
             setError(null);
-            for (const f of files) {
-              const r = await uploadFile(workspaceId, f);
+            setProgress(Object.fromEntries(files.map((f, i) => [i, 0])));
+            await uploadAll(files.map((f, i) => ({ f, i })), async ({ f, i }) => {
+              const r = await uploadFile(workspaceId, f, (p) => setProgress((cur) => ({ ...cur, [i]: p })));
+              setProgress((cur) => ({ ...cur, [i]: 100 }));
               if (!r.ok) setError(`${f.name}: ${r.error}`);
-            }
+            });
+            setProgress({});
             router.refresh();
           }); }} />
         </div>

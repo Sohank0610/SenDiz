@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { MemoryStore, probeMp4 } from '@sendiz/adapters';
+import { MemoryStore, probeMp4, stripMp4Metadata } from '@sendiz/adapters';
 import { mediaAssets, organizations, workspaces } from '@sendiz/db/schema';
 import { eq } from '@sendiz/db/orm';
 import { createTestDb, type TestDb } from '@sendiz/db/testing';
 import sharp from 'sharp';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { canProcessInline, processUpload } from '../src/lib/process-upload';
 
 let t: TestDb;
@@ -60,6 +60,27 @@ it('a video keeps its picture data and size but loses its location', async () =>
   expect(s).not.toContain('trackinfo');
   expect(s).toContain('picture data');
   expect(probeMp4(r.stored!).durationMs).toBe(5000);
+});
+
+it('a file the browser already cleaned is accepted without storing it again', async () => {
+  const plain = new Uint8Array(await sharp({ create: { width: 60, height: 30, channels: 3, background: '#3c3' } }).jpeg({ quality: 70 }).toBuffer());
+  const mvhd = Buffer.alloc(100);
+  mvhd.writeUInt32BE(1000, 12);
+  mvhd.writeUInt32BE(7000, 16);
+  const video = stripMp4Metadata(new Uint8Array(Buffer.concat([box('ftyp', text('isomiso2')), box('mdat', text('picture data')), box('moov', box('mvhd', mvhd), box('udta', text('place')))])))!;
+  const puts = vi.spyOn(store, 'put');
+  const gets = vi.spyOn(store, 'get');
+  const photo = await run('image/jpeg', plain);
+  expect(photo.row).toMatchObject({ scanStatus: 'clean', width: 60, height: 30, bytes: plain.length });
+  expect(puts).toHaveBeenCalledTimes(1); // the upload itself
+  const ranges = vi.spyOn(store, 'getRange');
+  const v = await run('video/mp4', video);
+  expect(v.row).toMatchObject({ scanStatus: 'clean', durationMs: 7000, bytes: video.length });
+  expect(puts).toHaveBeenCalledTimes(2);
+  expect(ranges).toHaveBeenCalled();
+  puts.mockRestore();
+  gets.mockRestore();
+  ranges.mockRestore();
 });
 
 it('refuses damaged and disguised files and removes them from storage', async () => {
