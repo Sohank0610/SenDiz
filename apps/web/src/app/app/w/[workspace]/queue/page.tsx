@@ -9,6 +9,7 @@ import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { loadWorkspace } from '@/lib/workspace';
 import { PlatformIcon } from '@/components/workspace/platform-icon';
+import { RepostButton } from '@/components/workspace/repost-button';
 
 export const metadata = { title: 'Queue' };
 
@@ -28,7 +29,7 @@ export default async function QueuePage({ params }: { params: Promise<{ workspac
   );
   const recent = await withUser(db(), user.id, (tx) =>
     tx
-      .select({ t: postTargets, c: { name: channels.displayName, platform: channels.platform }, text: posts.baseText })
+      .select({ t: postTargets, c: { name: channels.displayName, platform: channels.platform }, text: posts.baseText, postStatus: posts.status })
       .from(postTargets)
       .innerJoin(posts, eq(posts.id, postTargets.postId))
       .innerJoin(channels, eq(channels.id, postTargets.channelId))
@@ -100,7 +101,10 @@ export default async function QueuePage({ params }: { params: Promise<{ workspac
               {recent.map((r) => (
                 <li key={r.t.id} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
                   <span className="flex min-w-0 items-center gap-2"><PlatformIcon platform={r.c.platform} /><span className="w-32 shrink-0 text-muted-foreground">{when(r.t.publishedAt)}</span><span className="truncate">{r.t.text || r.text}</span></span>
-                  {r.t.externalUrl && <a href={r.t.externalUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">View</a>}
+                  <span className="flex shrink-0 items-center gap-2">
+                    {r.t.externalUrl && <a href={r.t.externalUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">View</a>}
+                    {r.postStatus === 'published' && <RepostButton workspaceId={ws.id} slug={ws.slug} postId={r.t.postId} />}
+                  </span>
                 </li>
               ))}
             </ul>

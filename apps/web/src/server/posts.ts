@@ -1,7 +1,7 @@
 'use server';
 import { createPost, DomainError, QuotaError, retryTarget, schedulePost, unschedulePost, updatePost, xCreditsLeft, xCreditsMessage, xCreditsNeeded } from '@sendiz/db';
 import { channels, posts, postTargets, timeSlots } from '@sendiz/db/schema';
-import { and, eq } from '@sendiz/db/orm';
+import { and, eq, inArray, ne } from '@sendiz/db/orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { ActionError, guard, run } from '@/lib/action';
@@ -61,6 +61,33 @@ export async function savePostAction(input: z.input<typeof saveSchema>) {
       postId = await wrap(() => createPost(db(), { ...data, orgId: access.orgId, authorId: access.userId }));
     }
     return { postId, savedAt: new Date().toISOString() };
+  });
+}
+
+/** Copy a published post into a new draft (same text, media and still-connected channels). */
+export async function repostAction(input: { workspaceId: string; postId: string }) {
+  return run(async () => {
+    const v = z.object({ workspaceId: z.string().uuid(), postId: z.string().uuid() }).parse(input);
+    const access = await guard({ workspaceId: v.workspaceId, minWorkspaceRole: 'editor' });
+    const p = await ownPost(v.workspaceId, v.postId);
+    if (p.status !== 'published') throw new ActionError('Only a published post can be reposted.');
+    const targets = await db().select().from(postTargets).where(eq(postTargets.postId, p.id));
+    const usable = targets.length
+      ? await db().select({ id: channels.id }).from(channels).where(and(inArray(channels.id, targets.map((t) => t.channelId)), ne(channels.status, 'broken')))
+      : [];
+    const ids = new Set(usable.map((c) => c.id));
+    const postId = await wrap(() =>
+      createPost(db(), {
+        orgId: access.orgId,
+        workspaceId: v.workspaceId,
+        authorId: access.userId,
+        baseText: p.baseText,
+        tags: p.tags,
+        utm: p.utm as { campaign: string } | null,
+        targets: targets.filter((t) => ids.has(t.channelId)).map((t) => ({ channelId: t.channelId, text: t.text, thread: t.thread as string[] | null, mediaIds: t.mediaIds, firstComment: t.firstComment })),
+      }),
+    );
+    return { postId };
   });
 }
 

@@ -41,7 +41,9 @@ export function Onboarding({
   telegramBot,
   notice,
   firstPostId,
+  notSetUp,
 }: {
+  notSetUp?: string[];
   step: 1 | 2 | 3 | 4 | 5 | 6;
   firstPostId?: string | null;
   org: { id: string; country: string } | null;
@@ -164,7 +166,7 @@ export function Onboarding({
         )}
         {step === 4 && firstWorkspace && (
           <>
-            <ChannelsPanel workspaceId={firstWorkspace.id} returnTo="/onboarding" channels={channels ?? []} telegramBot={telegramBot} notice={notice} />
+            <ChannelsPanel workspaceId={firstWorkspace.id} returnTo="/onboarding" channels={channels ?? []} telegramBot={telegramBot} notice={notice} notSetUp={notSetUp} />
             <div className="flex justify-end gap-2">
               <Button variant={channels?.length ? 'default' : 'ghost'} disabled={pending} onClick={() => start(async () => {
                 await finishChannelStepAction();

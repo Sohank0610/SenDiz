@@ -17,9 +17,11 @@ export interface ChannelRow {
   disconnected: boolean;
 }
 
+const NAMES = { x: 'X', linkedin: 'LinkedIn', mastodon: 'Mastodon', bluesky: 'Bluesky', telegram: 'Telegram', discord: 'Discord' };
+
 type Form = null | 'mastodon' | 'bluesky' | 'telegram' | 'discord';
 
-export function ChannelsPanel({ workspaceId, returnTo, channels, telegramBot, notice }: { workspaceId: string; returnTo: string; channels: ChannelRow[]; telegramBot?: string; notice?: { tone: 'success' | 'error'; text: string } }) {
+export function ChannelsPanel({ workspaceId, returnTo, channels, telegramBot, notice, notSetUp = [] }: { /** Platforms SenDiz has no app keys for yet. */ notSetUp?: string[]; workspaceId: string; returnTo: string; channels: ChannelRow[]; telegramBot?: string; notice?: { tone: 'success' | 'error'; text: string } }) {
   const router = useRouter();
   const [form, setForm] = useState<Form>(null);
   const [v, setV] = useState({ instance: '', identifier: '', appPassword: '', chat: '', webhookUrl: '' });
@@ -63,14 +65,16 @@ export function ChannelsPanel({ workspaceId, returnTo, channels, telegramBot, no
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline" size="sm"><a href={oauth('x')}><PlatformIcon platform="x" /> X</a></Button>
-        <Button asChild variant="outline" size="sm"><a href={oauth('linkedin')}><PlatformIcon platform="linkedin" /> LinkedIn</a></Button>
-        {(['mastodon', 'bluesky', 'telegram', 'discord'] as const).map((p) => (
+        {(['x', 'linkedin'] as const).filter((p) => !notSetUp.includes(p)).map((p) => (
+          <Button key={p} asChild variant="outline" size="sm"><a href={oauth(p)}><PlatformIcon platform={p} /> {NAMES[p]}</a></Button>
+        ))}
+        {(['bluesky', 'mastodon', 'discord', 'telegram'] as const).filter((p) => !notSetUp.includes(p)).map((p) => (
           <Button key={p} variant={form === p ? 'secondary' : 'outline'} size="sm" onClick={() => setForm(form === p ? null : p)}>
-            <PlatformIcon platform={p} /> {p[0]!.toUpperCase() + p.slice(1)}
+            <PlatformIcon platform={p} /> {NAMES[p]}
           </Button>
         ))}
       </div>
+      {notSetUp.length > 0 && <p className="text-xs text-muted-foreground">Not available yet: {notSetUp.map((p) => NAMES[p as keyof typeof NAMES] ?? p).join(', ')}. SenDiz still needs its app keys for {notSetUp.length > 1 ? 'these' : 'this'}.</p>}
       {form === 'mastodon' && (
         <form className="grid gap-2 rounded-md border p-4" onSubmit={(e) => { e.preventDefault(); window.location.href = oauth('mastodon', `&instance=${encodeURIComponent(v.instance)}`); }}>
           <Label htmlFor="instance">Your Mastodon server</Label>

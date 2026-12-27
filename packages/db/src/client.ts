@@ -12,6 +12,22 @@ export type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
 let cached: DB | undefined;
 
 /**
+ * Supabase's pooler on port 5432 gives every client its own connection (15 in total on the free
+ * plan), which a few serverless instances use up. Port 6543 shares them per transaction. That is
+ * safe here: no prepared statements, and `withUser()` sets its role and claims inside a transaction.
+ */
+export function sharedPoolUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    if (!u.hostname.endsWith('.pooler.supabase.com') || u.port !== '5432') return url;
+    u.port = '6543';
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
  * Server-side connection. It connects as the database owner and BYPASSES RLS, so use it only for:
  * authorization lookups (requireRole), audit writes, the worker, and webhooks.
  * Everything acting on behalf of a user must go through `withUser()`.
@@ -19,7 +35,7 @@ let cached: DB | undefined;
 export function getDb(url = process.env.DATABASE_URL): DB {
   if (cached) return cached;
   if (!url) throw new Error('DATABASE_URL is not set');
-  const client = postgres(url, { max: 10, prepare: false, idle_timeout: 20 });
+  const client = postgres(sharedPoolUrl(url), { max: 5, prepare: false, idle_timeout: 20 });
   cached = drizzle(client, { schema }) as unknown as DB;
   allowDateParams(client);
   return cached;
@@ -32,9 +48,8 @@ export function getDb(url = process.env.DATABASE_URL): DB {
 export async function withUser<T>(db: DB, userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('request.jwt.claims', ${claims}, true)`);
-    await tx.execute(sql`select set_config('request.jwt.claim.sub', ${userId}, true)`);
-    await tx.execute(sql.raw('set local role authenticated'));
+    // One round trip. `set_config('role', …, true)` is `SET LOCAL ROLE`: it ends with the transaction.
+    await tx.execute(sql`select set_config('request.jwt.claims', ${claims}, true), set_config('request.jwt.claim.sub', ${userId}, true), set_config('role', 'authenticated', true)`);
     return fn(tx);
   });
 }

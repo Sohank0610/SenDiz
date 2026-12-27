@@ -3,6 +3,7 @@ import { withUser } from '@sendiz/db';
 import { profiles } from '@sendiz/db/schema';
 import { cookies } from 'next/headers';
 import { listChannels } from '@/lib/channels';
+import { platformsNotSetUp } from '@/lib/platform-env';
 import { eq } from '@sendiz/db/orm';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -61,6 +62,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         telegramBot={process.env.TELEGRAM_BOT_USERNAME}
         firstPostId={firstPostId}
         notice={notice}
+        notSetUp={org && step === 4 ? await platformsNotSetUp(org.id) : []}
       />
     </AuthFrame>
   );

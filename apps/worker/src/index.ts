@@ -20,7 +20,7 @@ if (!url) {
 }
 
 const db = getDb(url);
-const boss = new PgBoss({ connectionString: url, schema: 'pgboss' });
+const boss = new PgBoss({ connectionString: url, schema: 'pgboss', max: 3 });
 boss.on('error', (e) => console.error(JSON.stringify({ level: 'error', svc: 'worker', msg: 'pg-boss', error: String(e) })));
 await boss.start();
 const deps = depsFromEnv(db, makeEnqueuers(boss));

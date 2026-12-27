@@ -1,13 +1,13 @@
 'use client';
 import { PLATFORMS, charLimit, countChars, splitIntoThread, type PlatformId } from '@sendiz/adapters/client';
 import { Alert, Badge, Button, Card, CardContent, Input, Label, cn } from '@sendiz/ui';
-import { CalendarClock, ImagePlus, Loader2, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { CalendarClock, ImagePlus, Loader2, Repeat2, RotateCcw, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import type { ComposerChannel, ComposerPost } from '@/lib/composer-data';
 import { uploadFile } from '@/lib/upload-client';
 import { mediaStatusAction } from '@/server/media';
-import { deletePostAction, nextFreeSlotAction, retryTargetAction, savePostAction, schedulePostAction } from '@/server/posts';
+import { deletePostAction, nextFreeSlotAction, repostAction, retryTargetAction, savePostAction, schedulePostAction } from '@/server/posts';
 import type { LanguageCode } from '@sendiz/ai/languages';
 import type { QuotaKind } from '@/lib/action';
 import { QuotaModal } from '../billing/quota-modal';
@@ -63,7 +63,7 @@ export function Composer({
   const router = useRouter();
   const [postId, setPostId] = useState<string | null>(post?.id ?? null);
   const [baseText, setBaseText] = useState(post?.baseText ?? initialText ?? '');
-  const [selected, setSelected] = useState<string[]>(post ? post.targets.map((t) => t.channelId) : channels.filter((c) => c.status === 'connected').map((c) => c.id).slice(0, 3));
+  const [selected, setSelected] = useState<string[]>(post && (post.targets.length || channels.length === 0) ? post.targets.map((t) => t.channelId) : channels.filter((c) => c.status === 'connected').map((c) => c.id).slice(0, 3));
   const [overrides, setOverrides] = useState<Record<string, Override>>(() => {
     const o: Record<string, Override> = {};
     for (const t of post?.targets ?? []) {
@@ -79,6 +79,7 @@ export function Composer({
   const [media, setMedia] = useState<Media[]>(post?.media.map((m) => ({ ...m })) ?? []);
   const [utm, setUtm] = useState(post?.utmCampaign ?? '');
   const [evergreen, setEvergreen] = useState<number | null>(post?.evergreenEveryDays ?? null);
+  const evergreenOk = evergreen === null || (Number.isInteger(evergreen) && evergreen >= 7 && evergreen <= 365);
   const [when, setWhen] = useState(initialLocal);
   const [issues, setIssues] = useState<Issues>([]);
   const [msg, setMsg] = useState<{ tone: 'error' | 'success' | 'info'; text: string } | null>(null);
@@ -113,9 +114,9 @@ export function Composer({
       baseText,
       targets: selected.filter((id) => byId.has(id)).map(targetFor),
       utmCampaign: utm || undefined,
-      evergreenEveryDays: evergreen,
+      evergreenEveryDays: evergreenOk ? evergreen : null,
     }),
-    [workspace.id, postId, baseText, selected, byId, targetFor, utm, evergreen],
+    [workspace.id, postId, baseText, selected, byId, targetFor, utm, evergreen, evergreenOk],
   );
 
   const save = useCallback(async () => {
@@ -224,21 +225,17 @@ export function Composer({
   const editorText = activeChannel ? (activeOv.text ?? baseText) : baseText;
   const issuesFor = (id: string) => issues.find((i) => i.channelId === id)?.issues ?? [];
 
-  if (channels.length === 0) {
-    return (
-      <Card>
-        <CardContent className="grid gap-3 p-6 text-center">
-          <p className="font-medium">Connect a channel first</p>
-          <p className="text-sm text-muted-foreground">Posts are published to the channels connected in this workspace.</p>
-          <Button asChild className="justify-self-center"><a href={`/app/w/${workspace.slug}/settings#channels`}>Connect channels</a></Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="grid content-start gap-4">
+        {channels.length === 0 && (
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <p className="text-sm"><b>No channel connected yet.</b> You can write and save drafts now. Connect a channel to publish or schedule them.</p>
+              <Button asChild size="sm"><a href={`/app/w/${workspace.slug}/settings#channels`}>Connect a channel</a></Button>
+            </CardContent>
+          </Card>
+        )}
         {retryTarget && retryTarget.status === 'failed' && (
           <Alert tone="error">
             <p className="font-medium">Publishing to {byId.get(retryTarget.channelId)?.displayName ?? 'a channel'} failed</p>
@@ -256,11 +253,22 @@ export function Composer({
           </Alert>
         )}
         {!retryTarget && failed.length > 0 && <Alert tone="error">{failed.length} channel{failed.length > 1 ? 's' : ''} failed: {failed.map((f) => f.lastErrorMessage).join(' · ')}</Alert>}
-        {locked && <Alert tone="info">This post has been published and can no longer be edited.</Alert>}
+        {locked && (
+          <Alert tone="info">
+            <p>{post?.status === 'publishing' ? 'This post is being published right now.' : 'This post has been published and can no longer be edited.'}</p>
+            {post?.status === 'published' && (
+              <Button type="button" size="sm" className="mt-2" disabled={pending} onClick={() => start(async () => {
+                const r = await repostAction({ workspaceId: workspace.id, postId: post.id });
+                if (!r.ok) return setMsg({ tone: 'error', text: r.error });
+                router.push(`/app/w/${workspace.slug}/compose/${r.data.postId}`);
+              })}><Repeat2 /> Repost</Button>
+            )}
+          </Alert>
+        )}
 
         <fieldset disabled={locked} className="grid gap-4">
           <div className="grid gap-2">
-            <Label>Post to</Label>
+            {channels.length > 0 && <Label>Post to</Label>}
             <div className="flex flex-wrap gap-2">
               {channels.map((c) => {
                 const on = selected.includes(c.id);
@@ -400,7 +408,8 @@ export function Composer({
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="evergreen">Evergreen: repost every … days</Label>
-                <Input id="evergreen" type="number" min={7} max={365} placeholder="Off" value={evergreen ?? ''} onChange={(e) => setEvergreen(e.target.value ? Number(e.target.value) : null)} />
+                <Input id="evergreen" aria-invalid={!evergreenOk} type="number" min={7} max={365} placeholder="Off" value={evergreen ?? ''} onChange={(e) => setEvergreen(e.target.value ? Number(e.target.value) : null)} />
+                <p className={cn('text-xs', evergreenOk ? 'text-muted-foreground' : 'text-coral')}>{evergreenOk ? 'From 7 to 365 days. A copy is scheduled each time the post is published.' : 'Enter 7 to 365 days. Reposting stays off until then.'}</p>
               </div>
             </div>
           </details>

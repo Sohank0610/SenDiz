@@ -40,6 +40,13 @@ export function redirectUri(platform: PlatformId): string {
   return `${process.env.APP_URL}/api/channels/callback/${platform}`;
 }
 
+/** Platforms that need app keys SenDiz (or this org) does not have yet. */
+export async function platformsNotSetUp(orgId: string): Promise<PlatformId[]> {
+  const need: PlatformId[] = ['x', 'linkedin', 'telegram'];
+  const found = await Promise.all(need.map((p) => appCredentials(p, orgId)));
+  return need.filter((_, i) => !found[i]);
+}
+
 /** SenDiz's app credentials, or the org's own X developer key when it has one. */
 export async function appCredentials(platform: PlatformId, orgId: string, instance?: string): Promise<AppCredentials | undefined> {
   const env = process.env;

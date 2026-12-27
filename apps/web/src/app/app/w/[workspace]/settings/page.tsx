@@ -13,6 +13,7 @@ import { orgPlan } from '@sendiz/db';
 import { PLANS } from '@sendiz/billing';
 import { ReviewersPanel } from '@/components/approvals/reviewers-panel';
 import { listChannels } from '@/lib/channels';
+import { platformsNotSetUp } from '@/lib/platform-env';
 import { ChannelsPanel } from '@/components/workspace/channels-panel';
 import { SlotsPanel } from '@/components/workspace/slots-panel';
 import { BrandVoicePanel } from '@/components/workspace/brand-voice-panel';
@@ -34,13 +35,14 @@ export default async function WorkspaceSettingsPage({ params, searchParams }: { 
     ? await Promise.all([listOrgMembers(user.id, access.orgId), listWorkspaceAssignments(user.id, ws.id)])
     : [[], []];
 
-  const [chans, slots, [voice], rvs, portals, { plan }] = await Promise.all([
+  const [chans, slots, [voice], rvs, portals, { plan }, notSetUp] = await Promise.all([
     listChannels(user.id, ws.id),
     withUser(db(), user.id, (tx) => tx.select().from(timeSlots).where(eq(timeSlots.workspaceId, ws.id))),
     withUser(db(), user.id, (tx) => tx.select().from(brandVoices).where(eq(brandVoices.workspaceId, ws.id))),
     withUser(db(), user.id, (tx) => tx.select().from(reviewers).where(eq(reviewers.workspaceId, ws.id))),
     db().select().from(portalAccess).where(eq(portalAccess.workspaceId, ws.id)),
     orgPlan(db(), access.orgId),
+    platformsNotSetUp(access.orgId),
   ]);
   const notice = sp.connected ? { tone: 'success' as const, text: 'Channel connected.' } : sp.connect_error ? { tone: 'error' as const, text: sp.connect_error } : undefined;
   return (
@@ -56,6 +58,7 @@ export default async function WorkspaceSettingsPage({ params, searchParams }: { 
             returnTo={`/app/w/${ws.slug}/settings`}
             telegramBot={process.env.TELEGRAM_BOT_USERNAME}
             notice={notice}
+            notSetUp={notSetUp}
             channels={chans.map((c) => ({ id: c.id, platform: c.platform, displayName: c.displayName, status: c.status, tokenExpiresAt: c.tokenExpiresAt?.toISOString() ?? null, lastError: c.lastError, disconnected: Boolean((c.meta as { disconnected?: boolean }).disconnected) }))}
           />
         </CardContent>
