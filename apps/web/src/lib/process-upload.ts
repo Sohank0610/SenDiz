@@ -4,7 +4,6 @@ import { checkUploadedBytes, isVideo, probeMp4, stripMp4Metadata, type ObjectSto
 import type { DB } from '@sendiz/db';
 import { mediaAssets } from '@sendiz/db/schema';
 import { and, eq } from '@sendiz/db/orm';
-import sharp from 'sharp';
 
 /** Larger videos (and WebM) are left to the worker, which streams them through ffmpeg. */
 export const MAX_INLINE_VIDEO = 150 * 1024 * 1024;
@@ -23,6 +22,8 @@ export async function processUpload(db: DB, store: ObjectStore, asset: { id: str
     await db.update(mediaAssets).set({ scanStatus: 'rejected', rejectReason: reason }).where(pending);
     return 'rejected' as const;
   };
+  // Loaded here, not at the top: if it were missing, only this step fails and the pages still work.
+  const { default: sharp } = await import('sharp');
   const bytes = await store.get(asset.r2Key);
   const check = checkUploadedBytes(asset.mime, bytes.subarray(0, 64), bytes.byteLength);
   if (!check.ok) return reject(check.message);
